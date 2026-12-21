@@ -1,7 +1,6 @@
-/* ------------------
-   @atlas-earth-signal/earth-signal-ingest の公開面。アダプタ契約・ソースカタログ・
+/* 📥 @atlas-earth-signal/earth-signal-ingest の公開面。アダプタ契約・ソースカタログ・
    レジストリ・scheduler・WebSocketクライアントをここから出す。
-   ------------------ */
+ */
 export * from './adapter.ts';
 export * from './sources.ts';
 export * from './adapters.ts';

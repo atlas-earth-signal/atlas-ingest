@@ -19,16 +19,12 @@ import {
 import type {Obj} from './shared.ts';
 
 /**
- * ------------------------------------------------------------------
- * 避難情報アダプタ（公式都道府県ポータル＋Yahoo フォールバック）。
+ * 🚨 避難情報アダプタ（公式都道府県ポータル＋Yahoo フォールバック）。
  * 1都道府県の失敗はそのスコープだけを除外し、全滅時のみ失敗する。
- * ------------------------------------------------------------------
  */
 
 /*
- * ------------------
- * HTML/テキストヘルパー
- * ------------------
+ * 💡 HTML/テキストヘルパー
  */
 
 function parseCount(raw: string | null | undefined): number | null {
@@ -41,10 +37,8 @@ function parseCount(raw: string | null | undefined): number | null {
 }
 
 /**
- * ------------------------------------------------------------------
- * 法定カテゴリ名からの警戒レベル。
+ * 💡 法定カテゴリ名からの警戒レベル。
  * 緊急安全確保=5 / 避難指示=4 / 高齢者等避難=3（旧名称も対応付ける）。
- * ------------------------------------------------------------------
  */
 export function evacLevelFromCategory(category: string): number | null {
   if (category.includes('緊急安全確保')) return 5;
@@ -58,9 +52,7 @@ export function evacLevelFromCategory(category: string): number | null {
 function evacSeverity(level: number | null): Severity {
   if (level === 5) return 'critical';
   if (level === 3) return 'medium';
-  // ------------------
-  // レベル4、または不明（core inferSeverity に一致）
-  // ------------------
+  // 💡 レベル4、または不明（core inferSeverity に一致）
   return 'high';
 }
 
@@ -75,20 +67,14 @@ function stripCityPrefix(district: string, cityName: string): string {
   return district;
 }
 
-/* ================================================================== */
 /*
- * ------------------
- * evac-portal: 公式都道府県ポータル（6県）
- * ------------------
+ * 💡 evac-portal: 公式都道府県ポータル（6県）
  */
-/* ================================================================== */
 
 interface EvacListEntry {
   cityName: string;
   status: 'issued' | 'lifted';
-  // ------------------
-  // JST "2026/11/05 08:00"
-  // ------------------
+  // 💡 JST "2026/11/05 08:00"
   announcedAt: string;
   headline: string;
   detailPath: string;
@@ -107,9 +93,7 @@ function parseAnnouncementText(
   const verbIssued = m[3] === '発令';
   return {
     cityName: m[2]!.trim(),
-    // ------------------
-    // 発令×取消なし / 解除×取消あり → issued。それ以外は lifted。
-    // ------------------
+    // 💡 発令×取消なし / 解除×取消あり → issued。それ以外は lifted。
     status: verbIssued !== cancelled ? 'issued' : 'lifted',
     headline: m[4]!.trim(),
   };
@@ -119,9 +103,7 @@ const SALESFORCE_LIST_RE =
   /<dl><a href="([^"]*Detail_Hinan[^"]*)"[^>]*>\s*<dt>.*?<\/dt>\s*<dd><p class="day">\s*([0-9]{4}\/[0-9]{2}\/[0-9]{2} [0-9]{2}:[0-9]{2})\s*<\/p><p>([\s\S]*?)<\/p><\/dd><\/a>\s*<\/dl>/g;
 
 /**
- * ------------------
- * Salesforce 共通リスト（群馬／千葉／神奈川／長野）。
- * ------------------
+ * 📋 Salesforce 共通リスト（群馬／千葉／神奈川／長野）。
  */
 function parseSalesforceHistoryList(html: string): EvacListEntry[] {
   const decoded = decodeHtmlEntities(html);
@@ -137,10 +119,8 @@ function parseSalesforceHistoryList(html: string): EvacListEntry[] {
       detailPath: m[1]!,
     });
   }
-  // ----------------------------------------------------------------
-  // 構造ガード。エントリがなく「発表なし」マーカー（nullResult）も
+  // 💡 構造ガード。エントリがなく「発表なし」マーカー（nullResult）も
   // ない場合は形式が変わったことを意味する。全て問題なしと読まない。
-  // ----------------------------------------------------------------
   if (entries.length === 0 && !decoded.includes('nullResult')) {
     throw new SourceFormatError(
       '避難情報（Salesforce） の一覧ページの形式を認識できませんでした',
@@ -185,9 +165,7 @@ function parseMiyagiHistoryList(html: string): EvacListEntry[] {
 }
 
 /**
- * ------------------
- * 市区町村ごとに最新発表のみを保持する。
- * ------------------
+ * 💡 市区町村ごとに最新発表のみを保持する。
  */
 function collapseLatestByCity(entries: EvacListEntry[]): EvacListEntry[] {
   const byCity = new Map<string, EvacListEntry>();
@@ -199,9 +177,7 @@ function collapseLatestByCity(entries: EvacListEntry[]): EvacListEntry[] {
 }
 
 /*
- * ------------------
- * 詳細ページ
- * ------------------
+ * 💡 詳細ページ
  */
 
 interface EvacDistrict {
@@ -229,9 +205,7 @@ const DETAIL_A_ROW_RE =
   /^(.+?)[:：](緊急安全確保|避難指示|高齢者等避難|避難準備・高齢者等避難開始|避難準備|避難勧告)\s*(?:（?警戒レベル\s*([0-9]+)）?)?\s*(発令|解除)\s*\(\s*([0-9]{4}\/[0-9]{2}\/[0-9]{2} [0-9]{2}:[0-9]{2})\s*\)\s*対象世帯数[:：]\s*([0-9,]+|－|-)(?:世帯)?\s+対象人数[:：]\s*([0-9,]+|－|-)(?:人)?\s*$/;
 
 /**
- * ------------------
- * 詳細 A。群馬／千葉／神奈川の本文形式。
- * ------------------
+ * 💡 詳細 A。群馬／千葉／神奈川の本文形式。
  */
 function parseEvacDetailA(html: string): EvacDetail | null {
   const decoded = decodeHtmlEntities(html);
@@ -316,9 +290,7 @@ const DETAIL_B_H3_RE =
   /<h3>\s*([^<]*?)\s*避難情報\s*(?:発令|解除)\s*[:：]\s*(.*?)\s*<br\s*\/?>\s*\(\s*([0-9]{4}\/[0-9]{2}\/[0-9]{2} [0-9]{2}:[0-9]{2})\s*発表\s*\)\s*<\/h3>/;
 
 /**
- * ------------------
- * 詳細 B。宮城。
- * ------------------
+ * 💡 詳細 B。宮城。
  */
 function parseEvacDetailB(html: string): EvacDetail | null {
   const decoded = decodeHtmlEntities(html);
@@ -370,9 +342,7 @@ function parseEvacDetailB(html: string): EvacDetail | null {
 }
 
 /**
- * ------------------
- * 詳細 C。長野の表形式。
- * ------------------
+ * 💡 詳細 C。長野の表形式。
  */
 function parseEvacDetailC(html: string): EvacDetail | null {
   const decoded = decodeHtmlEntities(html);
@@ -439,21 +409,15 @@ function parseEvacDetailC(html: string): EvacDetail | null {
 }
 
 /*
- * ------------------
- * 埼玉（JSON 表示）
- * ------------------
+ * 🖥️ 埼玉（JSON 表示）
  */
 
 interface SaitamaIssuance {
   cityCode6: string;
   cityName: string | null;
-  // ------------------
-  // 発令 / 発令、一部解除 / 解除 / ""
-  // ------------------
+  // 💡 発令 / 発令、一部解除 / 解除 / ""
   segment: string;
-  // ------------------
-  // 正規化済み JST "YYYY/MM/DD HH:MM"
-  // ------------------
+  // 🔄 正規化済み JST "YYYY/MM/DD HH:MM"
   issuedAt: string | null;
 }
 
@@ -484,9 +448,7 @@ function parseSaitamaAreaJson(text: string): SaitamaIssuance[] {
   }
   const doc = data as Obj;
   if (!('EvacuationInfo' in doc)) {
-    // ------------------
-    // 正当なゼロは正確に {}。それ以外は形式変更である。
-    // ------------------
+    // 💡 正当なゼロは正確に {}。それ以外は形式変更である。
     if (Object.keys(doc).length > 0) {
       throw new SourceFormatError(
         '避難情報（埼玉県） の JSON に EvacuationInfo がありません（形式変更の疑いがあります）',
@@ -523,9 +485,7 @@ function parseSaitamaAreaJson(text: string): SaitamaIssuance[] {
 }
 
 /*
- * ------------------
- * 都道府県設定とクロール
- * ------------------
+ * ⚙️ 都道府県設定とクロール
  */
 
 interface EvacPrefConfig {
@@ -601,10 +561,8 @@ const SAITAMA_AREAS = [
   'chichibu',
 ];
 
-// ------------------------------------------------------------------
-// 埼玉の市区町村コード（6桁）-> 名前。JSON 表示が名前を省略する
+// 📋 埼玉の市区町村コード（6桁）-> 名前。JSON 表示が名前を省略する
 // 場合用（県ポータルの63市区町村リスト由来）。
-// ------------------------------------------------------------------
 const SAITAMA_CITY_NAMES: Record<string, string> = {
   '111007': 'さいたま市',
   '112011': '川越市',
@@ -677,10 +635,8 @@ const DETAIL_PARSERS = {
   C: parseEvacDetailC,
 };
 
-// ------------------------------------------------------------------
-// 詳細ページは発表ごとで、現在の間は不変。(url, announcedAt) で
+// ⚡ 詳細ページは発表ごとで、現在の間は不変。(url, announcedAt) で
 // 30分キャッシュし、毎ポーリングの再取得を避ける。
-// ------------------------------------------------------------------
 const DETAIL_CACHE_TTL_MS = 1800_000;
 const detailCache = new BoundedCache<{storedAt: number; text: string}>(512);
 
@@ -705,18 +661,14 @@ function detailCachePut(
   text: string,
   nowMs: number,
 ): void {
-  // ------------------
-  // 巨大な詳細ページを512件保持しない。
-  // ------------------
+  // 💡 巨大な詳細ページを512件保持しない。
   if (text.length > 2_000_000) return;
   detailCache.set(`${url}\n${announcedAt}`, {storedAt: nowMs, text});
 }
 
 /**
- * ------------------------------------------------------------------
- * 詳細リンクは都道府県ポータルと同一オリジンだけを許可する。
+ * 📋 詳細リンクは都道府県ポータルと同一オリジンだけを許可する。
  * 一覧 HTML 由来の絶対 URL や //evil 形式で外部へ誘導されない。
- * ------------------------------------------------------------------
  */
 function resolveDetailUrl(
   pref: EvacPrefConfig,
@@ -731,9 +683,7 @@ function resolveDetailUrl(
 }
 
 /**
- * ------------------
- * 年度（4月開始）。4月には前年度も取得する。
- * ------------------
+ * 📥 年度（4月開始）。4月には前年度も取得する。
  */
 function salesforceListYears(jst: Date): number[] {
   const fy =
@@ -778,9 +728,7 @@ async function fetchEvacPrefecture(
   pref: EvacPrefConfig,
 ): Promise<EvacPrefPages> {
   if (pref.listKind === 'saitama-json') {
-    // ------------------
-    // 全10地域が成功しなければならない。部分集合では市を誤って解除し得る。
-    // ------------------
+    // 💡 全10地域が成功しなければならない。部分集合では市を誤って解除し得る。
     const bodies = await mapLimit(
       SAITAMA_AREAS,
       5,
@@ -822,9 +770,7 @@ async function fetchEvacPrefecture(
         detailCachePut(url, entry.announcedAt, text, ctx.now.getTime());
         details[url] = text;
       } catch {
-        // ------------------
-        // 詳細失敗時はリストのみの情報にフォールバックし、決して "lifted" にしない。
-        // ------------------
+        // 🚨 詳細失敗時はリストのみの情報にフォールバックし、決して "lifted" にしない。
       }
     });
   }
@@ -873,10 +819,8 @@ function evacPortalItem(
   ];
   return {
     sourceId: 'evac-portal',
-    // ----------------------------------------------------------
-    // 都道府県＋市ごとに安定。レベル／発表の変更は同じ発令の更新で、
+    // 📋 都道府県＋市ごとに安定。レベル／発表の変更は同じ発令の更新で、
     // 都道府県リストにない市は解除されたものとする（active set）。
-    // ----------------------------------------------------------
     externalId: `evac-portal-${pref.prefCode}-${cityName}`,
     kind: 'evacuation',
     title:
@@ -963,9 +907,7 @@ function itemsForSaitama(pref: EvacPrefConfig, pages: Obj): EventInput[] {
     if (latest.segment !== '発令' && latest.segment !== '発令、一部解除')
       continue;
     const cityName = latest.cityName ?? SAITAMA_CITY_NAMES[code6] ?? code6;
-    // ------------------
-    // 埼玉の JSON 表示には警戒レベルがない。なしで記録する。
-    // ------------------
+    // 🖥️ 埼玉の JSON 表示には警戒レベルがない。なしで記録する。
     items.push(
       evacPortalItem(
         pref,
@@ -984,11 +926,9 @@ function itemsForSaitama(pref: EvacPrefConfig, pages: Obj): EventInput[] {
 }
 
 /**
- * ------------------------------------------------------------------
- * 機械可読な現在状態を持つ6県（宮城、群馬、埼玉、千葉、神奈川、
+ * 💡 機械可読な現在状態を持つ6県（宮城、群馬、埼玉、千葉、神奈川、
  * 長野）の公式都道府県避難ポータル。避難所開設のみは発令ではない
  * ため除外する。残り41都道府県は evac-yahoo の担当である。
- * ------------------------------------------------------------------
  */
 export const evacPortalAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'evac-portal',
@@ -1026,10 +966,8 @@ export const evacPortalAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     return parseEvacPortal(raw).items;
   },
   parseActiveSet(raw) {
-    // -------------------------------------------------------------
-    // coverage は実際に解析できた都道府県ごと。取得または解析に
+    // 🚨 coverage は実際に解析できた都道府県ごと。取得または解析に
     // 失敗した都道府県がその市を閉じることは決してない。
-    // -------------------------------------------------------------
     const {items, scopes, partialErrors} = parseEvacPortal(raw);
     return {
       events: items,
@@ -1070,9 +1008,7 @@ function parseEvacPortal(raw: string): {
     } catch (err) {
       if (err instanceof SourceFormatError) {
         partialErrors.push(`${pref.prefName}: ${safeErrorText(err)}`);
-        // ------------------
-        // この都道府県を除外する
-        // ------------------
+        // 💡 この都道府県を除外する
         continue;
       }
       throw err;
@@ -1086,23 +1022,15 @@ function parseEvacPortal(raw: string): {
   return {items, scopes, partialErrors};
 }
 
-/* ================================================================== */
 /*
- * ------------------
- * evac-yahoo: Yahoo!天気・災害フォールバック（41都道府県）
- * ------------------
+ * 🌦️ evac-yahoo: Yahoo!天気・災害フォールバック（41都道府県）
  */
-/* ================================================================== */
 
-// ------------------------------------------------------------------
-// NOTE: Yahoo!天気・災害の内容には再配布ライセンスも完全性の保証も
+// 🌦️ NOTE: Yahoo!天気・災害の内容には再配布ライセンスも完全性の保証も
 // ない。このアダプタは opt-in のまま（既定で無効）にしなければ
 // ならない。有効化は既定ではなく運用者の判断である。
-// ------------------------------------------------------------------
 const YAHOO_EVAC_BASE = 'https://crisis.yahoo.co.jp/evacuation';
-// ------------------
-// evac-portal がカバーする都道府県は除外する（公式ソースが優先）。
-// ------------------
+// 📥 evac-portal がカバーする都道府県は除外する（公式ソースが優先）。
 const YAHOO_EVAC_EXCLUDED = new Set(['04', '10', '11', '12', '14', '20']);
 
 const YAHOO_ANCHOR_RE =
@@ -1111,9 +1039,7 @@ const YAHOO_AREA_RE = /<span class="area">([^<]+)<\/span>/;
 const YAHOO_BADGE_RE = /<span[^>]*>([^<>]+)<\/span>/g;
 
 /**
- * ------------------
- * Yahoo!天気・災害の避難情報アダプタ。公式ポータル対象外の県が対象。
- * ------------------
+ * 🌦️ Yahoo!天気・災害の避難情報アダプタ。公式ポータル対象外の県が対象。
  */
 export const evacYahooAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'evac-yahoo',
@@ -1154,11 +1080,9 @@ export const evacYahooAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     return parseEvacYahoo(raw).items;
   },
   parseActiveSet(raw) {
-    // -------------------------------------------------------------
-    // coverage は実際に読めた都道府県ページごと（明示的な空マーカー、
+    // 🚨 coverage は実際に読めた都道府県ページごと（明示的な空マーカー、
     // または読み取り可能なアンカーのあるリスト）。取得に失敗した
     // ページや読み取り不能になったページがその市を閉じることはない。
-    // -------------------------------------------------------------
     const {items, scopes, partialErrors} = parseEvacYahoo(raw);
     return {
       events: items,
@@ -1188,9 +1112,7 @@ function parseEvacYahoo(raw: string): {
     const page = obj(pageRaw);
     const html = strOr(page.html);
     const prefCode = strOr(page.prefCode);
-    // ------------------
-    // 対象外・未知の都道府県コードでスコープを偽装させない。
-    // ------------------
+    // 💡 対象外・未知の都道府県コードでスコープを偽装させない。
     if (
       !prefectureNameByCode(prefCode) ||
       YAHOO_EVAC_EXCLUDED.has(prefCode) ||
@@ -1203,9 +1125,7 @@ function parseEvacYahoo(raw: string): {
     const hasEmpty = html.includes('現在、避難情報はありません');
     if (!hasList && !hasEmpty) {
       partialErrors.push(`${prefCode}: ページ形式を認識できませんでした`);
-      // ------------------
-      // 認識不可。除外し、決して「全て問題なし」にしない
-      // ------------------
+      // 💡 認識不可。除外し、決して「全て問題なし」にしない
       continue;
     }
     recognized++;
@@ -1247,23 +1167,17 @@ function parseEvacYahoo(raw: string): {
     }
     if (anchors === 0) {
       partialErrors.push(`${prefCode}: 市リストを読み取れませんでした`);
-      // ------------------
-      // リストはあるが読み取り不能。形式変更が疑われる
-      // ------------------
+      // 📋 リストはあるが読み取り不能。形式変更が疑われる
       continue;
     }
     scopes.push(`pref:${prefCode}`);
     for (const [city, info] of byCity) {
-      // ------------------
-      // 避難所開設のみ。発令ではない
-      // ------------------
+      // 💡 避難所開設のみ。発令ではない
       if (info.maxLevel === null) continue;
       items.push({
         sourceId: 'evac-yahoo',
-        // ---------------------------------------------------------
-        // 都道府県＋市ごとに安定。レベル変更は更新し、認識できた
+        // 💡 都道府県＋市ごとに安定。レベル変更は更新し、認識できた
         // 都道府県ページからの不在は解除を意味する。
-        // ---------------------------------------------------------
         externalId: `evac-yahoo-${prefCode}-${city}`,
         kind: 'evacuation',
         title: `避難情報 ${city} レベル${info.maxLevel}`,

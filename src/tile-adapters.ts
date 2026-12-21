@@ -34,16 +34,12 @@ import {
 } from './tile-png.ts';
 
 /**
- * ------------------------------------------------------------------
- * 雷ナウキャスト／キキクル危険度分布アダプタ。404 タイルは
+ * ⚠️ 雷ナウキャスト／キキクル危険度分布アダプタ。404 タイルは
  * 未公開（レベル0）、その他の失敗はフレーム全体を失敗させる。
- * ------------------------------------------------------------------
  */
 
 /*
- * ------------------
- * タイル取得
- * ------------------
+ * 🗺️ タイル取得
  */
 
 export interface TileMaxLevel {
@@ -52,9 +48,7 @@ export interface TileMaxLevel {
   y: number;
   maxLevel: number;
   /**
-   * ------------------
-   * ピクセル位置からの都道府県別最大レベル（risk のみ）。
-   * ------------------
+   * 💡 ピクセル位置からの都道府県別最大レベル（risk のみ）。
    */
   prefLevels?: Record<string, number>;
 }
@@ -63,13 +57,11 @@ const TILE_CONCURRENCY = 10;
 const TILE_TIMEOUT_MS = 15_000;
 
 /**
- * ------------------------------------------------------------------
- * フレームの全タイルを取得し（従来どおり同時実行数制限付き）、
+ * 🗺️ フレームの全タイルを取得し（従来どおり同時実行数制限付き）、
  * 要素／タイル別最大レベルを返す。404＝未公開タイル＝レベル0。
  * その他の失敗はフレームを中止する。全てを形式
  * エラーで包むのではなく、scheduler が分類できるよう（429/403/...）
  * HTTP ステータスをエラーに保持する。
- * ------------------------------------------------------------------
  */
 export async function fetchTileMaxLevels(
   ctx: FetchContext,
@@ -89,12 +81,10 @@ export async function fetchTileMaxLevels(
   for (const element of elements.slice(0, 10)) {
     for (const {x, y} of tileCoords()) jobs.push({element, x, y});
   }
-  // ---------------------------------------------------------------
-  // 共通取得ポリシー（公開 URL 検証、リダイレクト検証、サイズ
+  // 🗺️ 共通取得ポリシー（公開 URL 検証、リダイレクト検証、サイズ
   // 上限、エラー本文の破棄）を通す。404 だけは未公開タイルとして
   // レベル0にし、それ以外はステータスを保ってフレームを失敗させる。
   // mapLimit は最初の失敗で新規着手を止め、進行中を待ってから投げる。
-  // ---------------------------------------------------------------
   return mapLimit(jobs, TILE_CONCURRENCY, async job => {
     let data: Uint8Array;
     try {
@@ -123,14 +113,12 @@ export async function fetchTileMaxLevels(
 }
 
 /**
- * ------------------------------------------------------------------
- * タイルイベントは1フレームのスナップショット。次フレームが新しい
+ * 🗺️ タイルイベントは1フレームのスナップショット。次フレームが新しい
  * external id で置き換えるため、期限がなければ永久に "active" の
  * ままになる。取得後10分（ポーリング2周期）で期限切れにする。
  * 失敗したポーリング1回を乗り切るには十分長く、古いタイルを
  * 見せないには十分短い。（フレーム validtime は既に実時刻より
  * 約10分遅れているため、期限は validtime ではなく取得時刻基準。）
- * ------------------------------------------------------------------
  */
 const TILE_EVENT_TTL_MS = 10 * 60_000;
 
@@ -144,11 +132,9 @@ function tileExpiresAt(frame: Obj): string | null {
     : new Date(base + TILE_EVENT_TTL_MS).toISOString();
 }
 
-// ------------------------------------------------------------------
-// 明示的な severity。core の kind ベース推論では全洪水／土砂タイルが
+// ⚠️ 明示的な severity。core の kind ベース推論では全洪水／土砂タイルが
 // "medium"（レベル2注意からレベル5災害切迫まで）に、全雷タイルが
 // "info" に平坦化されるため、ここではレベルが severity を決める。
-// ------------------------------------------------------------------
 const LIGHTNING_SEVERITY: Record<number, Severity> = {
   1: 'info',
   2: 'low',
@@ -165,10 +151,8 @@ const RISK_SEVERITY: Record<number, Severity> = {
 const TILE_COORD_KEYS = new Set(tileCoords().map(({x, y}) => `${x},${y}`));
 
 /**
- * ------------------------------------------------------------------
- * バンドル内タイルの検証。座標は対象タイル集合内、レベルは
+ * 🗺️ バンドル内タイルの検証。座標は対象タイル集合内、レベルは
  * 種別ごとの整数範囲内だけを受け付ける。
- * ------------------------------------------------------------------
  */
 function validTile(
   tile: Obj,
@@ -195,16 +179,12 @@ function validTile(
 }
 
 /*
- * ------------------
- * jma-nowcast (雷ナウキャスト)
- * ------------------
+ * 💡 jma-nowcast (雷ナウキャスト)
  */
 
 /*
- * ------------------
- * フレーム時刻が前回と同じならタイル全件（245枚）を再取得せず
+ * 🌦️ フレーム時刻が前回と同じならタイル全件（245枚）を再取得せず
  * 前回結果を返す。気象庁CDNへの負荷を抑える。
- * ------------------
  */
 const tileFrameCache = new Map<string, {frameKey: string; body: string}>();
 
@@ -273,9 +253,7 @@ export const jmaNowcastAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /*
- * ------------------
- * jma-risk (キキクル危険度分布)
- * ------------------
+ * ⚠️ jma-risk (キキクル危険度分布)
  */
 
 const RISK_ELEMENTS: readonly {element: string; kind: Kind; name: string}[] = [
@@ -285,9 +263,7 @@ const RISK_ELEMENTS: readonly {element: string; kind: Kind; name: string}[] = [
 ];
 
 /**
- * ------------------
- * 気象庁キキクル（危険度分布）のアダプタ。都道府県単位に集約する。
- * ------------------
+ * ⚠️ 気象庁キキクル（危険度分布）のアダプタ。都道府県単位に集約する。
  */
 export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'jma-risk',
@@ -320,10 +296,8 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     const tiles = results
       .filter(t => t.maxLevel >= 2)
       .map(t => ({element: t.element, x: t.x, y: t.y, max_level: t.maxLevel}));
-    // ----------------------------------------------------------
-    // 色付きピクセル位置からの都道府県別集約。取得時点で計算する
+    // 📥 色付きピクセル位置からの都道府県別集約。取得時点で計算する
     // （parse は bundle に対して純粋なまま）。
-    // ----------------------------------------------------------
     const hazardMap = new Map<
       string,
       {
@@ -378,9 +352,7 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const {x, y, level} = valid;
       const element = str(tile.element) ?? '';
       const spec = byElement.get(element);
-      // ------------------
-      // 未知要素はイベントにしない。
-      // ------------------
+      // 💡 未知要素はイベントにしない。
       if (!spec) continue;
       const key = `${element},${x},${y}`;
       if (seenTiles.has(key)) continue;
@@ -418,12 +390,9 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       }
     }
     /*
-     * ------------------
-     * 都道府県単位 hazard-risk 集約
-     * ------------------
+     * 💡 都道府県単位 hazard-risk 集約
      */
-    // -------------------------------------------------------------
-    // 上のタイル別土砂／洪水イベントと共存する。タイルは位置の
+    // 🗺️ 上のタイル別土砂／洪水イベントと共存する。タイルは位置の
     // 粒度を保ち、hazard-risk は a2s/bots が消費する安定した
     // 都道府県別 active set である（都道府県ごとにイベント1件、
     // 同一性はフレームに依存しない）。正常に読めたフレームにない
@@ -435,15 +404,12 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     // に記載。bundle の hazard（取得時のピクセル位置集約）が優先し、
     // 上のタイル中心集約はピクセル集約が存在する前に記録された
     // bundle 向けフォールバックに過ぎない。
-    // -------------------------------------------------------------
     if (Array.isArray(data.hazard)) {
       byPrefecture.clear();
       for (const rawAgg of arr(data.hazard).slice(0, 47)) {
         const agg = obj(rawAgg);
         const prefName = str(agg.prefName);
-        // ------------------
-        // 未知都道府県を hazard-risk-00 に衝突させない。
-        // ------------------
+        // 💡 未知都道府県を hazard-risk-00 に衝突させない。
         if (!prefName || !PREFECTURE_NAMES.includes(prefName)) continue;
         const elements: Record<string, number | null> = {
           land: null,
@@ -519,12 +485,10 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     return out;
   },
   parseActiveSet(raw) {
-    // ------------------------------------------------------------
-    // 正常に取得したフレームは全国集合である。タイル失敗は fetch()
+    // 🗺️ 正常に取得したフレームは全国集合である。タイル失敗は fetch()
     // を中止するため、ここで都道府県が不在なのはレベル2未満への
     // 本物の低下である。この方法で閉じるのは hazard-risk のみ。
     // 土砂／洪水タイルは従来どおり expiresAt で期限切れになる。
-    // ------------------------------------------------------------
     const data = obj(parseJson(raw));
     const frame = obj(data.frame);
     const frameOk =
@@ -534,10 +498,8 @@ export const jmaRiskAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       Array.isArray(data.tiles);
     return {
       events: jmaRiskAdapter.parse(raw),
-      // -------------------------------------------------------------
-      // フレーム形が崩れたバンドルを「全国で危険なし」と読んで
+      // ⚠️ フレーム形が崩れたバンドルを「全国で危険なし」と読んで
       // hazard-risk を全て閉じない。正常な空フレームだけ complete。
-      // -------------------------------------------------------------
       coverage: frameOk ? {scopes: null, complete: true} : null,
     };
   },

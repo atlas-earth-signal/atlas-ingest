@@ -1,12 +1,9 @@
-/* ==============================
-津波新電文（VTSE42/53）対応テスト
-============================== */
-/* ------------------
-フィクスチャは気象庁「配信資料に関する技術情報第686号」
+/* 🧪 津波新電文（VTSE42/53）対応テスト */
+/* 🧪 フィクスチャは気象庁「配信資料に関する技術情報第686号」
 （令和8年11月13日）別紙の電文構造例（2011-03-11 の例）に基づく
 合成電文である。サンプル電文は同技術情報時点で未提供のため、
 City の繰り返し等は別紙の記述からの推測を含む。
------------------- */
+ */
 import {describe, test} from 'node:test';
 import {expect} from 'expect';
 import {parseDmdssMessage} from './dmdss.ts';
@@ -18,9 +15,7 @@ import {
 } from './tsunami.ts';
 
 /**
- * ------------------
- * VTSE42（新電文）相当の合成電文。City/AreaDetail を含む。
- * ------------------
+ * 💡 VTSE42（新電文）相当の合成電文。City/AreaDetail を含む。
  */
 const VTSE42_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://xml.kishou.go.jp/jmaxml1/" xmlns:jmx="http://xml.kishou.go.jp/jmaxml1/">
@@ -80,9 +75,7 @@ const VTSE42_XML = `<?xml version="1.0" encoding="UTF-8"?>
 </Body></Report>`;
 
 /**
- * ------------------
- * VTSE41（現行電文）相当。City/AreaDetail を除いた同一発表。
- * ------------------
+ * 💡 VTSE41（現行電文）相当。City/AreaDetail を除いた同一発表。
  */
 const VTSE41_XML = VTSE42_XML.replace(
   '津波警報・注意報・予報b',
@@ -93,9 +86,7 @@ const VTSE41_XML = VTSE42_XML.replace(
   .replace(/<AreaDetail>[\s\S]*?<\/AreaDetail>/g, '');
 
 /**
- * ------------------
- * VTSE53（津波情報b）相当。Station を含む。
- * ------------------
+ * 🌊 VTSE53（津波情報b）相当。Station を含む。
  */
 const VTSE53_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://xml.kishou.go.jp/jmaxml1/">
@@ -131,9 +122,7 @@ describe('tsunami telegram parsing (VTSE42/53)', () => {
     const detail = parseTsunamiDetail(VTSE42_XML);
     expect(detail.grade).toBe('MajorWarning');
     expect(detail.cancelled).toBe(false);
-    // ------------------
-    // 津波なし（00）の東京湾内湾は含めない。
-    // ------------------
+    // 🌊 津波なし（00）の東京湾内湾は含めない。
     expect(detail.areas.map(a => a.name)).toEqual([
       '岩手県',
       '愛知県外海',
@@ -238,9 +227,7 @@ describe('tsunami telegram parsing (VTSE42/53)', () => {
 });
 
 /**
- * ------------------
- * Atom エントリ1件を組み立てる。
- * ------------------
+ * 💡 Atom エントリ1件を組み立てる。
  */
 function feedEntry(code: string, stamp: string): string {
   return (
@@ -261,9 +248,7 @@ describe('jma-xml feed tsunami dedupe', () => {
     expect(events).toHaveLength(1);
     expect(events[0]?.kind).toBe('tsunami');
     expect(events[0]?.metadata?.code).toBe('VTSE42');
-    // ------------------
-    // externalId は現行コードへ寄せた正規形 URL。
-    // ------------------
+    // 💡 externalId は現行コードへ寄せた正規形 URL。
     expect(events[0]?.externalId).toBe(
       'https://www.data.jma.go.jp/developer/xml/data/20110311144959_0_VTSE41_010000.xml',
     );
@@ -318,9 +303,7 @@ describe('jma-xml feed tsunami dedupe', () => {
 });
 
 /**
- * ------------------
- * dmdata data メッセージを組み立てる。
- * ------------------
+ * 💡 dmdata data メッセージを組み立てる。
  */
 function dmdssMessage(id: string, headType: string, body: string): string {
   return JSON.stringify({
@@ -354,17 +337,13 @@ describe('dmdss tsunami dedupe', () => {
     expect(newAreas[0]?.cities[0]?.name).toBe('宮古市');
     expect(newAreas[1]?.areaDetail).toBe('伊良湖岬から東の太平洋沿岸');
     expect(newEvent?.metadata?.grade).toBe('MajorWarning');
-    // ------------------
-    // 本文は新旧で同一（内容ハッシュが動かず再通知にならない）。
-    // ------------------
+    // 📡 本文は新旧で同一（内容ハッシュが動かず再通知にならない）。
     expect(newEvent?.body).toBe(oldEvent?.body);
     expect(newEvent?.title).toBe(oldEvent?.title);
   });
 
   test('新→旧: 後着の現行電文は劣化コピーとして捨てる', () => {
-    // ------------------
-    // 他テストと同一性が衝突しないよう EventID を変える。
-    // ------------------
+    // 🧪 他テストと同一性が衝突しないよう EventID を変える。
     const newXml = VTSE42_XML.replaceAll('20110311144640', '20110311144641');
     const oldXml = VTSE41_XML.replaceAll('20110311144640', '20110311144641');
     const [newEvent] = parseDmdssMessage(

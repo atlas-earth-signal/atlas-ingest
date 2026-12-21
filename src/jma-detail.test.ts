@@ -16,13 +16,11 @@ const VOLCANO_XML = `<Report><Head><Title>降灰予報（定時）</Title>
 <Areas><Area><Name>桜島</Name><Coordinate>+3134.80+13039.60+1117/</Coordinate></Area></Areas></Item>
 </VolcanoInfo></Body></Report>`;
 
-// ------------------------------------------------------------------
-// 降灰予報（定時）の実電文（2026-12-14 02:00 JST 阿蘇山、
+// 🌋 降灰予報（定時）の実電文（2026-12-14 02:00 JST 阿蘇山、
 // VFVO53）を構造そのままに縮めたもの。対象市町村は実物の15件、
 // 時間帯は先頭2窓（方向・距離・噴石は実値、ポリゴンは先頭部分）。
 // 先頭項目「降灰予報（定時）」の Areas は codeType="火山名" で
 // 火山名そのものを持つ。
-// ------------------------------------------------------------------
 const ASO_AREAS = [
   '熊本県八代市',
   '熊本県阿蘇市',
@@ -120,9 +118,7 @@ describe('jma detail XML', () => {
   test('ashfall: windows, ejecta max, volcano name excluded, all areas kept', () => {
     const d = parseJmaDetail(ASHFALL_XML);
     expect(d.volcanoName).toBe('阿蘇山');
-    // ------------------
-    // 火山名は対象市町村に混入せず、15件全件が残る。
-    // ------------------
+    // 🌋 火山名は対象市町村に混入せず、15件全件が残る。
     expect(d.areas).toEqual(ASO_AREAS);
     expect(d.ashfall?.windows).toHaveLength(2);
     const [first, second] = d.ashfall!.windows;
@@ -130,17 +126,13 @@ describe('jma detail XML', () => {
     expect(first?.endTime).toBe('2026-12-14T06:00:00+09:00');
     expect(first?.direction).toBe('南');
     expect(first?.distanceKm).toBe(20);
-    // ------------------
-    // 複数ポリゴンは最大の主範囲だけを保持する。
-    // ------------------
+    // 💡 複数ポリゴンは最大の主範囲だけを保持する。
     expect(first?.polygon).toHaveLength(4);
     expect(first?.polygon[0]).toEqual({lat: 32.9636, lon: 131.24});
     expect(first?.areas).toHaveLength(6);
     expect(second?.direction).toBe('南東');
     expect(second?.distanceKm).toBe(40);
-    // ------------------
-    // 噴石は全時間帯の最大（2km と 3km → 3km）。
-    // ------------------
+    // 🕐 噴石は全時間帯の最大（2km と 3km → 3km）。
     expect(d.ashfall?.ejectaDistanceKm).toBe(3);
     expect(d.ashfall?.ejectaSizeCm).toBe(1);
     const e = applyJmaDetail(
@@ -157,16 +149,12 @@ describe('jma detail XML', () => {
     expect((e.metadata?.ashfall as {windows: unknown[]}).windows).toHaveLength(
       2,
     );
-    // ------------------
-    // 再処理経路（JSON 往復＋検証）でも ashfall と全件が残る。
-    // ------------------
+    // ✅ 再処理経路（JSON 往復＋検証）でも ashfall と全件が残る。
     const roundTripped = validateJmaDetail(JSON.parse(JSON.stringify(d)));
     expect(roundTripped?.areas).toEqual(ASO_AREAS);
     expect(roundTripped?.ashfall?.windows).toHaveLength(2);
     expect(roundTripped?.ashfall?.ejectaDistanceKm).toBe(3);
-    // ------------------
-    // 形の崩れた ashfall は落とし、詳細自体は残す。
-    // ------------------
+    // 💡 形の崩れた ashfall は落とし、詳細自体は残す。
     const corrupted = validateJmaDetail({
       ...JSON.parse(JSON.stringify(d)),
       ashfall: {windows: [{startTime: 'x'}], ejectaDistanceKm: 'far'},
@@ -297,9 +285,7 @@ describe('wolfx eew structure', () => {
   });
 
   test('warn area intensity range and arrival become areaScales', () => {
-    // ------------------
-    // Shindo1=上限、Shindo2=下限。細分区域名から都道府県を引く。
-    // ------------------
+    // 💡 Shindo1=上限、Shindo2=下限。細分区域名から都道府県を引く。
     const [e] = parseWolfx(
       JSON.stringify({
         Title: '緊急地震速報（警報）',
@@ -336,10 +322,8 @@ describe('wolfx eew structure', () => {
     expect(e?.metadata?.isWarn).toBe(true);
     expect(e?.metadata?.estScale).toBe(45);
     expect(e?.metadata?.warnAreas).toEqual(['岩手県']);
-    // --------------------------------------------------------------
-    // 下限不明（Shindo2=不明）の沿岸南部は、上限4の「4程度以上」
+    // 🌋 下限不明（Shindo2=不明）の沿岸南部は、上限4の「4程度以上」
     // と過大表示しないよう震度分布に載せない。
-    // --------------------------------------------------------------
     expect(e?.metadata?.areaScales).toEqual([
       {
         pref: '岩手県',

@@ -11,8 +11,7 @@ import {
 } from './shared.ts';
 
 /**
- * ------------------------------------------------------------------
- * JMA 電文詳細 XML（各 Atom エントリがリンクする文書）。
+ * 🌦️ JMA 電文詳細 XML（各 Atom エントリがリンクする文書）。
  *
  * Atom の内容はごく僅かで、一部種別では1文が加わる程度である。
  * forecast / outlook / marine / 天気概況のエントリには本文が
@@ -24,21 +23,16 @@ import {
  * する（文書は不変）ため、定常状態のポーリングでは変更された
  * 電文だけを取得する。生ペイロードに保持するのは以下の構造化
  * サマリのみで、XML 全文ではない。
- * ------------------------------------------------------------------
  */
 export const JMA_DETAIL_MAX_PER_POLL = 80;
 /**
- * ------------------
- * 気象庁詳細XMLの同時取得数。提供元へ負荷をかけすぎない上限。
- * ------------------
+ * 🌦️ 気象庁詳細XMLの同時取得数。提供元へ負荷をかけすぎない上限。
  */
 export const JMA_DETAIL_CONCURRENCY = 4;
 const JMA_DETAIL_CACHE_MAX = 4000;
 
 /**
- * ------------------
- * 詳細取得の価値がある種別。優先度が高い順。
- * ------------------
+ * 📥 詳細取得の価値がある種別。優先度が高い順。
  */
 export const JMA_DETAIL_KIND_PRIORITY: Readonly<Partial<Record<Kind, number>>> =
   Object.freeze({
@@ -60,39 +54,27 @@ export const JMA_DETAIL_KIND_PRIORITY: Readonly<Partial<Record<Kind, number>>> =
   });
 
 /**
- * ------------------
- * 気象庁詳細XMLから読めた項目。ない項目は null のままにする。
- * ------------------
+ * 🌦️ 気象庁詳細XMLから読めた項目。ない項目は null のままにする。
  */
 export interface JmaDetail {
   /**
-   * ------------------
-   * 見出し文（その後の文）。存在する場合。
-   * ------------------
+   * 💡 見出し文（その後の文）。存在する場合。
    */
   headlineText: string | null;
   /**
-   * ------------------
-   * 長文の本文（気象情報・天気概況）。空白を正規化済み。
-   * ------------------
+   * 🌦️ 長文の本文（気象情報・天気概況）。空白を正規化済み。
    */
   bodyText: string | null;
   /**
-   * ------------------
-   * 有効な現象名（例: ["雷注意報"] / ["海上強風警報"]）。
-   * ------------------
+   * ⚠️ 有効な現象名（例: ["雷注意報"] / ["海上強風警報"]）。
    */
   phenomena: string[];
   /**
-   * ------------------
-   * 現象が適用される地域。
-   * ------------------
+   * 💡 現象が適用される地域。
    */
   areas: string[];
   /**
-   * ------------------
-   * 天気サマリ値を順に並べたもの（例: ["晴れ","くもり"]）。
-   * ------------------
+   * 🌦️ 天気サマリ値を順に並べたもの（例: ["晴れ","くもり"]）。
    */
   weather: string[];
   wind: string | null;
@@ -100,9 +82,7 @@ export interface JmaDetail {
   tempMin: number | null;
   tempMax: number | null;
   /**
-   * ------------------
-   * 文から解析した噴火警戒レベルと公式ラベル。
-   * ------------------
+   * 🌋 文から解析した噴火警戒レベルと公式ラベル。
    */
   volcanoLevel: number | null;
   volcanoLevelLabel: string | null;
@@ -110,112 +90,80 @@ export interface JmaDetail {
   latitude: number | null;
   longitude: number | null;
   /**
-   * ------------------
-   * 降灰予報の構造化詳細（時間帯別の降灰範囲等）。無ければ null。
-   * ------------------
+   * 🌋 降灰予報の構造化詳細（時間帯別の降灰範囲等）。無ければ null。
    */
   ashfall: VolcanoAshfallInfo | null;
 }
 
 /**
- * ------------------
- * 降灰予報の時間帯ごとの降灰範囲（互換API契約の同名型と同形）。
- * ------------------
+ * 🌋 降灰予報の時間帯ごとの降灰範囲（互換API契約の同名型と同形）。
  */
 export interface VolcanoAshfallWindow {
   /**
-   * ------------------
-   * 予報の開始時刻（ISO 8601 原表記）。
-   * ------------------
+   * 🕐 予報の開始時刻（ISO 8601 原表記）。
    */
   startTime: string;
   /**
-   * ------------------
-   * 予報の終了時刻（ISO 8601 原表記）。
-   * ------------------
+   * 🕐 予報の終了時刻（ISO 8601 原表記）。
    */
   endTime: string;
   /**
-   * ------------------
-   * 降灰範囲ポリゴン（頂点列、10進数度）。
-   * ------------------
+   * 🌋 降灰範囲ポリゴン（頂点列、10進数度）。
    */
   polygon: {lat: number; lon: number}[];
   /**
-   * ------------------
-   * 降灰の方向（16方位の漢字表記）。無ければ null。
-   * ------------------
+   * 🌋 降灰の方向（16方位の漢字表記）。無ければ null。
    */
   direction: string | null;
   /**
-   * ------------------
-   * 降灰の到達距離（km）。無ければ null。
-   * ------------------
+   * 🌋 降灰の到達距離（km）。無ければ null。
    */
   distanceKm: number | null;
   /**
-   * ------------------
-   * その時間帯・範囲の対象市町村（都道府県名つき）。
-   * ------------------
+   * 🕐 その時間帯・範囲の対象市町村（都道府県名つき）。
    */
   areas: string[];
 }
 
 /**
- * ------------------
- * 降灰予報の構造化詳細（互換API契約の同名型と同形）。
- * ------------------
+ * 🌋 降灰予報の構造化詳細（互換API契約の同名型と同形）。
  */
 export interface VolcanoAshfallInfo {
   /**
-   * ------------------
-   * 時間帯ごとの降灰範囲。
-   * ------------------
+   * 🌋 時間帯ごとの降灰範囲。
    */
   windows: VolcanoAshfallWindow[];
   /**
-   * ------------------
-   * 小さな噴石の到達距離（km、全時間帯の最大）。無ければ null。
-   * ------------------
+   * 🕐 小さな噴石の到達距離（km、全時間帯の最大）。無ければ null。
    */
   ejectaDistanceKm: number | null;
   /**
-   * ------------------
-   * 小さな噴石の大きさ（cm、全時間帯の最大）。無ければ null。
-   * ------------------
+   * 🕐 小さな噴石の大きさ（cm、全時間帯の最大）。無ければ null。
    */
   ejectaSizeCm: number | null;
 }
 
-// ------------------------------------------------------------------
-// 保持上限。降灰予報の対象市町村は実測で最大16件（桜島）だが、
+// 🌋 保持上限。降灰予報の対象市町村は実測で最大16件（桜島）だが、
 // 大規模噴火ではさらに増えるため火山電文は64件まで保持する。
 // 他種別は従来どおり12件で切り、既存イベントの内容ハッシュを
 // 不必要に変えない（再投稿の誘発を避ける）。
-// ------------------------------------------------------------------
 const AREAS_CAP = 12;
 const VOLCANO_AREAS_CAP = 64;
 const ASHFALL_WINDOWS_CAP = 12;
 const ASHFALL_POLYGON_POINTS_CAP = 512;
 
-// ------------------
-// 電文 URL は不変だがフィードの窓は進むため、LRU で上限を保つ。
-// ------------------
+// 💡 電文 URL は不変だがフィードの窓は進むため、LRU で上限を保つ。
 const detailCache = new BoundedCache<JmaDetail>(JMA_DETAIL_CACHE_MAX);
 
 /**
- * ------------------
- * 詳細XMLの解析結果キャッシュを読む。なければ undefined。
- * ------------------
+ * ⚡ 詳細XMLの解析結果キャッシュを読む。なければ undefined。
  */
 export function jmaDetailCacheGet(url: string): JmaDetail | undefined {
   return detailCache.get(url);
 }
 
 /**
- * ------------------
- * 詳細XMLの解析結果をキャッシュする（上限付きで古い順に捨てる）。
- * ------------------
+ * ⚡ 詳細XMLの解析結果をキャッシュする（上限付きで古い順に捨てる）。
  */
 export function jmaDetailCacheSet(url: string, detail: JmaDetail): void {
   detailCache.set(url, detail);
@@ -251,9 +199,7 @@ function section(xml: string, tag: string): string {
 }
 
 /**
- * ------------------
- * JMA 座標 "+3047.58+13018.32+704/" = 度 + 分/100。
- * ------------------
+ * 🗺️ JMA 座標 "+3047.58+13018.32+704/" = 度 + 分/100。
  */
 export function parseJmaCoordinate(
   raw: string | null,
@@ -269,10 +215,8 @@ export function parseJmaCoordinate(
 }
 
 /**
- * ------------------------------------------------------------------
- * 海上 Wind/Wave 要素には予報の段落全体が入ることがある。
+ * 🖼️ 海上 Wind/Wave 要素には予報の段落全体が入ることがある。
  * カードの行に載せるのは短い値だけである。
- * ------------------------------------------------------------------
  */
 function shortOrNull(text: string | undefined): string | null {
   if (!text) return null;
@@ -283,11 +227,9 @@ function shortOrNull(text: string | undefined): string | null {
 const INACTIVE_KIND = /^(なし|発表なし|警報・注意報は発表されていません)$/;
 
 /**
- * ------------------------------------------------------------------
- * 降灰ポリゴン "+32.9636+131.2400/+32.9672+131.2600/…" を頂点列へ。
+ * 🌋 降灰ポリゴン "+32.9636+131.2400/+32.9672+131.2600/…" を頂点列へ。
  * 座標は10進数度（度分表記の Coordinate とは別形式）。読めない
  * 頂点は捨て、上限を超えた分は切り捨てる。
- * ------------------------------------------------------------------
  */
 function parseAshfallPolygon(
   raw: string | undefined,
@@ -307,9 +249,7 @@ function parseAshfallPolygon(
 }
 
 /**
- * ------------------
- * 数値要素のテキストを範囲内の数値へ。読めなければ null。
- * ------------------
+ * 💡 数値要素のテキストを範囲内の数値へ。読めなければ null。
  */
 function numberOrNull(
   text: string | undefined,
@@ -321,12 +261,10 @@ function numberOrNull(
 }
 
 /**
- * ------------------------------------------------------------------
- * 降灰予報（Body > AshInfos > AshInfo）の構造化解析。時間帯ごとに
+ * 🌋 降灰予報（Body > AshInfos > AshInfo）の構造化解析。時間帯ごとに
  * 「降灰」項目（ポリゴン・方向・到達距離・対象市町村）と
  * 「小さな噴石の落下」項目（大きさ・到達距離）が並ぶ。噴石は
  * 全時間帯の最大値を代表値にする。AshInfo が無い電文では null。
- * ------------------------------------------------------------------
  */
 function parseAshfall(xml: string): VolcanoAshfallInfo | null {
   const windows: VolcanoAshfallWindow[] = [];
@@ -378,11 +316,9 @@ function parseAshfall(xml: string): VolcanoAshfallInfo | null {
           areas.push(capText(area, 100));
         }
       }
-      // ----------------------------------------------------------------
-      // 1時間帯に離れた小ポリゴンが複数付くことがある（実測: 桜島
+      // 🕐 1時間帯に離れた小ポリゴンが複数付くことがある（実測: 桜島
       // 2026-12-14 09時窓は165点＋5点＋7点）。型は1ポリゴンのため
       // 最大の主範囲だけを保持し、連結して偽の塗りを作らない。
-      // ----------------------------------------------------------------
       const polygon = tagTexts(itemBlock, 'Polygon')
         .map(parseAshfallPolygon)
         .sort((a, b) => b.length - a.length)[0];
@@ -401,19 +337,15 @@ function parseAshfall(xml: string): VolcanoAshfallInfo | null {
 }
 
 /**
- * ------------------
- * 気象庁詳細XMLを解析する。現象名らしい項目だけを拾う。
- * ------------------
+ * 🌦️ 気象庁詳細XMLを解析する。現象名らしい項目だけを拾う。
  */
 export function parseJmaDetail(xml: string): JmaDetail {
   const headline = section(xml, 'Headline');
   const headlineText = tagTexts(headline, 'Text')[0]
     ? capText(tagTexts(headline, 'Text')[0]!, 900)
     : null;
-  // ------------------------------------------------------------------
-  // 本文。見出しの外にある最長の <Text>（気象情報の
+  // 🌦️ 本文。見出しの外にある最長の <Text>（気象情報の
   // ［気象概況］［防災事項］…、天気概況）。短いラベル文はノイズ。
-  // ------------------------------------------------------------------
   const bodyTexts = tagTexts(xml, 'Text')
     .slice(0, 200)
     .filter(t => t !== headlineText && t.length >= 30)
@@ -425,21 +357,17 @@ export function parseJmaDetail(xml: string): JmaDetail {
         .slice(0, 900)
     : null;
 
-  // ----------------------------------------------------------------
-  // Item > Kind > Name と Areas > Area > Name の組。予報項目は
+  // ⚠️ Item > Kind > Name と Areas > Area > Name の組。予報項目は
   // 時間帯（今夜/明日）にも Kind/Name を使うため、現象らしく見える
   // 名前（…警報/注意報/予報/情報、または既知の名詞）だけを数え、
   // 時間帯の名前は明示的に除外する。
-  // ----------------------------------------------------------------
   const phenomena: string[] = [];
   const areas: string[] = [];
-  // ----------------------------------------------------------------
-  // 火山名そのものは対象地域ではない。降灰予報の先頭項目
+  // 🌋 火山名そのものは対象地域ではない。降灰予報の先頭項目
   // 「降灰予報（定時）」の Areas（codeType="火山名"）が火山名を
   // 持つため、そのまま集めると detailAreas の先頭に火山名が混入し、
   // 対象市町村の件数が1件多く数えられる。codeType で除外し、
   // 火山名の解決（題名から読めない場合の代替）にも使う。
-  // ----------------------------------------------------------------
   const volcanoAreaNames: string[] = [];
   for (const item of xml.matchAll(
     /<(?:\w+:)?Item>([\s\S]*?)<\/(?:\w+:)?Item>/g,
@@ -474,10 +402,8 @@ export function parseJmaDetail(xml: string): JmaDetail {
     }
   }
 
-  // ---------------------------------------------------------------
-  // 早期注意情報。PossibilityRankOfWarning の条件は、予想される
+  // ⚠️ 早期注意情報。PossibilityRankOfWarning の条件は、予想される
   // ものがなければ「値なし」、そうでなければ [中]/[高] のようなランク。
-  // ---------------------------------------------------------------
   const possibility = new Map<string, string>();
   for (const m of xml.matchAll(
     /PossibilityRankOfWarning[^>]*type="([^"]+)"[^>]*condition="([^"]+)"/g,
@@ -518,11 +444,9 @@ export function parseJmaDetail(xml: string): JmaDetail {
     null;
   const coord = parseJmaCoordinate(tagTexts(xml, 'Coordinate')[0] ?? null);
   const ashfall = parseAshfall(xml);
-  // ----------------------------------------------------------------
-  // codeType の無い電文でも火山名が地域へ混入しないよう、解決した
+  // 🌦️ codeType の無い電文でも火山名が地域へ混入しないよう、解決した
   // 火山名と同名の地域は落とす。保持上限は火山電文（降灰予報・
   // 噴火警報等で対象市町村が12件を超える）だけ広げる。
-  // ----------------------------------------------------------------
   const targetAreas = areas.filter(area => area !== volcanoName);
   const areasCap = ashfall || volcanoName ? VOLCANO_AREAS_CAP : AREAS_CAP;
 
@@ -549,11 +473,9 @@ export function parseJmaDetail(xml: string): JmaDetail {
 }
 
 /**
- * ------------------------------------------------------------------
- * 詳細サマリをフィードイベントへ統合する。まず構造化された本文行
+ * 💡 詳細サマリをフィードイベントへ統合する。まず構造化された本文行
  * （速報補足の事実文が存在するように）、次に見出し／本文テキスト。
  * 値を捏造することは決してなく、ないフィールドはないままにする。
- * ------------------------------------------------------------------
  */
 export function applyJmaDetail(
   event: EventInput,
@@ -628,9 +550,7 @@ export function applyJmaDetail(
           volcanoLevelLabel: detail.volcanoLevelLabel,
         }
       : {}),
-    // ------------------
-    // 降灰予報の構造化詳細。互換DTOがそのまま ashfall へ運ぶ。
-    // ------------------
+    // 🌋 降灰予報の構造化詳細。互換DTOがそのまま ashfall へ運ぶ。
     ...(detail.ashfall ? {ashfall: detail.ashfall} : {}),
   };
   return {
@@ -647,11 +567,9 @@ export function applyJmaDetail(
 }
 
 /**
- * ------------------------------------------------------------------
- * 生ペイロードに埋め込まれた降灰予報の構造化詳細を検証する。
+ * 🌋 生ペイロードに埋め込まれた降灰予報の構造化詳細を検証する。
  * 形が崩れた時間帯は捨て、残らなければ null（降灰なしとして扱う）。
  * 上限・範囲は parseAshfall と同じにそろえる。
- * ------------------------------------------------------------------
  */
 function validateAshfall(value: unknown): VolcanoAshfallInfo | null {
   const a = obj(value);
@@ -710,11 +628,9 @@ function validateAshfall(value: unknown): VolcanoAshfallInfo | null {
 }
 
 /**
- * ------------------------------------------------------------------
- * 生ペイロードに埋め込まれた詳細サマリ（再処理経路）を検証する。
+ * 🚨 生ペイロードに埋め込まれた詳細サマリ（再処理経路）を検証する。
  * 形が崩れていれば null を返し、見出しのみのイベントに落とす
  * （型の合わない値で applyJmaDetail が例外を投げない）。
- * ------------------------------------------------------------------
  */
 export function validateJmaDetail(value: unknown): JmaDetail | null {
   const d = obj(value);
@@ -736,9 +652,7 @@ export function validateJmaDetail(value: unknown): JmaDetail | null {
     headlineText: textOrNull(d.headlineText, 900),
     bodyText: textOrNull(d.bodyText, 900),
     phenomena: stringList(d.phenomena, 8),
-    // ------------------
-    // 火山電文だけ対象市町村の保持上限を広げる（parse 側と同条件）。
-    // ------------------
+    // 🌋 火山電文だけ対象市町村の保持上限を広げる（parse 側と同条件）。
     areas: stringList(
       d.areas,
       ashfall || volcanoName ? VOLCANO_AREAS_CAP : AREAS_CAP,

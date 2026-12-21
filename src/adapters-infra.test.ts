@@ -23,9 +23,7 @@ function ctx(fetchFn: typeof fetch): FetchContext {
 }
 
 /*
- * ------------------
- * evac-portal
- * ------------------
+ * 💡 evac-portal
  */
 
 const salesforceEntry = (path: string, at: string, text: string) =>
@@ -151,14 +149,10 @@ describe('evac-portal', () => {
     expect(byCity.get('仙台市')?.title).toContain('レベル5');
     expect(byCity.get('仙台市')?.severity).toBe('critical');
     expect(byCity.get('長野市')?.title).toContain('レベル4');
-    // ------------------
-    // 埼玉: 名前はコード表から補完、JSON 表示にレベルなし
-    // ------------------
+    // 🖥️ 埼玉: 名前はコード表から補完、JSON 表示にレベルなし
     expect(byCity.get('川越市')?.title).toBe('避難情報 川越市');
     expect(byCity.get('川越市')?.metadata?.level).toBeNull();
-    // ------------------
-    // 最新発表は解除
-    // ------------------
+    // 💡 最新発表は解除
     expect(byCity.has('鎌倉市')).toBe(false);
     expect(byCity.has('熊谷市')).toBe(false);
   });
@@ -204,9 +198,7 @@ describe('evac-portal', () => {
 });
 
 /*
- * ------------------
- * evac-yahoo
- * ------------------
+ * 💡 evac-yahoo
  */
 
 describe('evac-yahoo', () => {
@@ -264,9 +256,7 @@ describe('evac-yahoo', () => {
 });
 
 /*
- * ------------------
- * power-outage
- * ------------------
+ * 💡 power-outage
  */
 
 function tepcoXml(): string {
@@ -431,9 +421,7 @@ describe('power-outage', () => {
     const items = powerOutageAdapter.parse(JSON.stringify(bundle));
     expect(items.length).toBe(1);
     expect(items[0]?.title).toContain('大阪府 約80軒');
-    // ------------------
-    // 事業者＋地域ごとに安定（active set）。世帯数は同一性ではない。
-    // ------------------
+    // 💡 事業者＋地域ごとに安定（active set）。世帯数は同一性ではない。
     expect(items[0]?.externalId).toBe('power-kansai-27-pref');
   });
   test('no-outage pages are a legitimate zero', () => {
@@ -500,9 +488,7 @@ describe('power-outage', () => {
 });
 
 /*
- * ------------------
- * telecom / xroad
- * ------------------
+ * 💡 telecom / xroad
  */
 
 describe('telecom-outage (通信状況 table, verified live 2026-12-12)', () => {
@@ -608,9 +594,7 @@ describe('telecom-outage (通信状況 table, verified live 2026-12-12)', () => 
     expect(gifu?.severity).toBe('medium');
     expect(gifu?.body).toContain('高山市');
     expect(items.find(i => i.region === '東京都')?.severity).toBe('low');
-    // ------------------
-    // a2s互換の契約フィールド。
-    // ------------------
+    // 💡 a2s互換の契約フィールド。
     expect(gifu?.metadata).toMatchObject({
       carrier: 'docomo',
       carrierName: 'NTTドコモ',
@@ -657,11 +641,9 @@ describe('telecom-outage (通信状況 table, verified live 2026-12-12)', () => 
       status: 'degraded',
       areas: [{name: '東京都', status: 'degraded'}],
     });
-    // ------------------------------------------------------
-    // Docomo は失敗し Rakuten は部分取得だったため、対象になるのは
+    // 🚨 Docomo は失敗し Rakuten は部分取得だったため、対象になるのは
     // SoftBank スコープのみ。その他は閉じてはならない。失敗した
     // Docomo は不明として partialErrors に記録される。
-    // ------------------------------------------------------
     expect(coverage?.scopes).toEqual(['carrier:softbank']);
     expect(coverage?.complete).toBe(false);
     expect(coverage?.partialErrors?.join(' ')).toContain('NTTドコモ');
@@ -705,15 +687,11 @@ describe('telecom-outage (通信状況 table, verified live 2026-12-12)', () => 
       'telecom-softbank-20261121-01',
     ]);
     expect(active.coverage?.scopes).toEqual(['carrier:softbank']);
-    // ------------------
-    // 掲載なし（total_count 0）は正常な全件なし。
-    // ------------------
+    // 💡 掲載なし（total_count 0）は正常な全件なし。
     const empty = telecomOutageAdapter.parseActiveSet!(bundle(json([])));
     expect(empty.events).toEqual([]);
     expect(empty.coverage?.scopes).toEqual(['carrier:softbank']);
-    // ------------------
-    // data null（language 不一致等）は不明で、全滅なら例外。
-    // ------------------
+    // 🚨 data null（language 不一致等）は不明で、全滅なら例外。
     expect(() =>
       telecomOutageAdapter.parse(
         bundle(
@@ -728,11 +706,9 @@ describe('telecom-outage (通信状況 table, verified live 2026-12-12)', () => 
   });
 
   test('carrier format failure is isolated: other carriers still flow', () => {
-    // ----------------------------------------------------------
-    // ソフトバンク一覧が JS 描画シェル（詳細リンク0件）でも、
+    // 🖼️ ソフトバンク一覧が JS 描画シェル（詳細リンク0件）でも、
     // ドコモ・楽天まで捨ててはならない。読めない事業者は
     // スコープ外＋partialErrors 記録に留める。
-    // ----------------------------------------------------------
     const bundle = JSON.stringify({
       docomoHtml: page({
         岐阜県: row('岐阜県', 'img_bad.png', '3', 'ご利用いただけない状況'),
@@ -800,9 +776,7 @@ describe('xroad', () => {
     );
   });
   test('time code is JST, 5-minute steps, lag-adjusted', () => {
-    // ------------------
-    // 2026-12-12T03:07Z = 12:07 JST。30分引くと11:37 -> 11:35
-    // ------------------
+    // 💡 2026-12-12T03:07Z = 12:07 JST。30分引くと11:37 -> 11:35
     expect(xroadLatestTimeCode(new Date('2026-12-12T03:07:00Z'))).toBe(
       202612121135,
     );
@@ -810,9 +784,7 @@ describe('xroad', () => {
 });
 
 /*
- * ------------------
- * mlit-road
- * ------------------
+ * 💡 mlit-road
  */
 
 describe('mlit-road', () => {

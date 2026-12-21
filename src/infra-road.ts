@@ -21,24 +21,17 @@ import {
 } from './shared.ts';
 
 /**
- * ------------------------------------------------------------------
- * 道路アダプタ（JARTIC xROAD 観測、MLIT 通行止め＋NEXCO RSS）。
- * ------------------------------------------------------------------
+ * 💡 道路アダプタ（JARTIC xROAD 観測、MLIT 通行止め＋NEXCO RSS）。
  */
 
 /*
- * ------------------
- * xroad: JARTIC 交通量（観測のみ、イベントなし）
- * ------------------
+ * 💡 xroad: JARTIC 交通量（観測のみ、イベントなし）
  */
-/* ================================================================== */
 
 const XROAD_WFS_URL = 'https://api.jartic-open-traffic.org/geoserver';
 
 /**
- * ------------------
- * JARTIC 時刻コード（YYYYMMDDHHMM、JST、5分刻み、遅延調整済み）。
- * ------------------
+ * 🕐 JARTIC 時刻コード（YYYYMMDDHHMM、JST、5分刻み、遅延調整済み）。
  */
 export function xroadLatestTimeCode(now: Date, lagMinutes = 30): number {
   const lag = Number.isFinite(lagMinutes)
@@ -72,20 +65,16 @@ function xroadMeasureUrl(timeCode: number, roadType = '3'): string {
 }
 
 /**
- * ------------------------------------------------------------------
- * WFS 経由の JARTIC 公開交通量。設計上イベントは生成しない。
+ * 🕐 WFS 経由の JARTIC 公開交通量。設計上イベントは生成しない。
  * 異常検出には未実装の通常交通ベースラインが必要である。
  * fetch＋形式検証のみ（成功したポーリングは経路が生きていることを
  * 意味する）。parse は [] を返す。
- * ------------------------------------------------------------------
  */
 export const xroadAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'xroad',
   pollIntervalSec: 600,
   requiresCredential: false,
-  // ------------------
-  // 全国 GeoJSON は大きいため、この経路だけ上限を広げる。
-  // ------------------
+  // 💡 全国 GeoJSON は大きいため、この経路だけ上限を広げる。
   fetch: ctx =>
     fetchText(ctx, xroadMeasureUrl(xroadLatestTimeCode(ctx.now)), {}, 30_000, {
       maxBytes: 64 * 1024 * 1024,
@@ -120,20 +109,14 @@ export const xroadAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         '交通量 WFS の応答に有効な観測点がありません',
       );
     }
-    // ------------------
-    // 観測のみ。ベースライン異常検出が存在するまでイベントなし
-    // ------------------
+    // 💡 観測のみ。ベースライン異常検出が存在するまでイベントなし
     return [];
   },
 });
 
-/* ================================================================== */
 /*
- * ------------------
- * mlit-road: MLIT 道路通行止め＋NEXCO 東日本 RSS
- * ------------------
+ * 💡 mlit-road: MLIT 道路通行止め＋NEXCO 東日本 RSS
  */
-/* ================================================================== */
 
 const MLIT_ROAD_BASE = 'https://www.road-info-prvs.mlit.go.jp/roadinfo/pc';
 const MLIT_REGIONS: Array<[string, string]> = [
@@ -180,12 +163,10 @@ function mlitCellText(rowHtml: string, cellClass: string): string | null {
 }
 
 /**
- * ------------------------------------------------------------------
- * MLIT 道路情報提供システムの地域別通行止めリスト（10ページ）と
+ * 🚨 MLIT 道路情報提供システムの地域別通行止めリスト（10ページ）と
  * NEXCO 東日本（ドラぷら）RSS。通行止めなしは正当なゼロである。
  * ポーリングが失敗するのは全取得失敗（または全く認識できない
  * ページ）の場合のみ。詳細ページは一括取得しない（ソースへの配慮）。
- * ------------------------------------------------------------------
  */
 export const mlitRoadAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'mlit-road',
@@ -240,12 +221,10 @@ export const mlitRoadAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     return parseMlitRoad(raw).items;
   },
   parseActiveSet(raw) {
-    // -----------------------------------------------------------
-    // coverage は実際に認識できた MLIT 地域ページごと。
+    // 🚀 coverage は実際に認識できた MLIT 地域ページごと。
     // complete（全地域＋RSS 取得）は scopeKey 導入前イベントの
     // 終了を追加で許可するだけである。既知の NEXCO スコープは
     // 決して許可しない。
-    // -----------------------------------------------------------
     const {items, scopes, rssRead, partialErrors} = parseMlitRoad(raw);
     return {
       events: items,
@@ -277,9 +256,7 @@ function parseMlitRoad(raw: string): {
     const page = obj(pageRaw);
     const html = strOr(page.html);
     const region = strOr(page.region);
-    // ------------------
-    // 既知の10地域以外でスコープを偽装させない。
-    // ------------------
+    // 💡 既知の10地域以外でスコープを偽装させない。
     if (
       !MLIT_REGIONS.some(([code]) => code === region) ||
       seenRegions.has(region)
@@ -371,14 +348,10 @@ function parseMlitRoad(raw: string): {
       try {
         link = assertPublicHttpUrl(rawLink).toString();
       } catch {
-        // ------------------
-        // 不正・非公開 URL はリンクとして残さない。
-        // ------------------
+        // 💡 不正・非公開 URL はリンクとして残さない。
         link = null;
       }
-      // ------------------
-      // 解除／可能性／渋滞予測は対象外である。
-      // ------------------
+      // 💡 解除／可能性／渋滞予測は対象外である。
       if (['解除', '可能性', '渋滞予測'].some(w => title.includes(w))) continue;
       if (!title.includes('通行止') && !title.includes('閉鎖')) continue;
       const pubDate = xmlTagText(block, 'pubDate') ?? '';
@@ -396,10 +369,8 @@ function parseMlitRoad(raw: string): {
         occurredAt: Number.isNaN(parsedDate)
           ? null
           : new Date(parsedDate).toISOString(),
-        // -----------------------------------------------------
-        // RSS はローリングウィンドウ。このスコープが対象になることは
+        // 💡 RSS はローリングウィンドウ。このスコープが対象になることは
         // 決してないため、NEXCO 項目はフィードからの不在では閉じない。
-        // -----------------------------------------------------
         metadata: {source: 'nexco-east', link, scopeKey: 'nexco-east'},
       });
     }
@@ -414,5 +385,3 @@ function parseMlitRoad(raw: string): {
     partialErrors,
   };
 }
-
-/* ================================================================== */

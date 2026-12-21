@@ -16,9 +16,7 @@ import {mapLimit, safeErrorText} from './shared.ts';
 import {sourceMeta} from './sources.ts';
 
 /**
- * ------------------
- * 1ソース分の取得結果。失敗理由と閉じた件数を運用表示へ渡す。
- * ------------------
+ * 🚨 1ソース分の取得結果。失敗理由と閉じた件数を運用表示へ渡す。
  */
 export interface IngestResult {
   sourceId: string;
@@ -27,52 +25,38 @@ export interface IngestResult {
   itemCount: number;
   transitions: {event: AtlasEvent; transition: Lifecycle}[];
   /**
-   * ------------------
-   * 今回のポーリングで active-set の不在により閉じたイベント。
-   * ------------------
+   * 🕐 今回のポーリングで active-set の不在により閉じたイベント。
    */
   closedCount?: number;
   /**
-   * ------------------
-   * 部分失敗（読めなかった範囲）。成功ポーリングでも残る。
-   * ------------------
+   * 🚨 部分失敗（読めなかった範囲）。成功ポーリングでも残る。
    */
   partialErrors?: string[];
   /**
-   * ------------------
-   * 今回のポーリングで終了判定を保留した理由（保留した場合）。
-   * ------------------
+   * 🕐 今回のポーリングで終了判定を保留した理由（保留した場合）。
    */
   closureHeld?: 'sudden-drop' | 'truncated' | 'no-coverage' | 'disabled';
   errorClass?: string;
 }
 
 /**
- * ------------------
- * 遷移フックへ渡す文脈。初回同期と重複抑制の判断材料になる。
- * ------------------
+ * 💡 遷移フックへ渡す文脈。初回同期と重複抑制の判断材料になる。
  */
 export interface TransitionContext {
   initialSync: boolean;
   /**
-   * ---------------------------------------------------------
-   * 大量終了（例: 災害の終息、アップグレード後の同一性形式の
+   * 📡 大量終了（例: 災害の終息、アップグレード後の同一性形式の
    * 整理）は集約して配信し、即時復旧通知の連発には決してしない。
-   * ---------------------------------------------------------
    */
   aggregateOnly?: boolean;
   /**
-   * ------------------
-   * この主イベント id の経路間重複。配信を抑止する。
-   * ------------------
+   * 📡 この主イベント id の経路間重複。配信を抑止する。
    */
   duplicateOf?: string | null;
 }
 
 /**
- * ------------------
- * Scheduler の依存と任意指定。store とアダプタ一覧は必須である。
- * ------------------
+ * 📋 Scheduler の依存と任意指定。store とアダプタ一覧は必須である。
  */
 export interface SchedulerOptions {
   store: Store;
@@ -82,11 +66,9 @@ export interface SchedulerOptions {
   fetchFn?: typeof fetch;
   userAgent?: string;
   /**
-   * ------------------------------------------------------------------
-   * 変化なし以外の全遷移で呼ばれる（配信フック）。
+   * 📡 変化なし以外の全遷移で呼ばれる（配信フック）。
    * initialSync はソースの初回成功 fetch を示し、その遷移は新規発生
    * ではなく既存の滞留分である。
-   * ------------------------------------------------------------------
    */
   onTransition?: (
     event: AtlasEvent,
@@ -94,46 +76,34 @@ export interface SchedulerOptions {
     ctx: TransitionContext,
   ) => void;
   /**
-   * ------------------
-   * Active-set 終了判定のキルスイッチ（ATLAS_ACTIVE_SET_CLOSURE）。既定は有効。
-   * ------------------
+   * ⚙️ Active-set 終了判定のキルスイッチ（ATLAS_ACTIVE_SET_CLOSURE）。既定は有効。
    */
   activeSetClosure?: boolean;
   /**
-   * ------------------
-   * 成功した fetch のたびに呼ばれる（初回同期ダイジェスト送出フック）。
-   * ------------------
+   * 💡 成功した fetch のたびに呼ばれる（初回同期ダイジェスト送出フック）。
    */
   onSourceSync?: (sourceId: string, initialSync: boolean, now: Date) => void;
   random?: () => number;
   /**
-   * ------------------
-   * runDue で同時に取得するソース数の上限。既定4。
-   * ------------------
+   * ⚙️ runDue で同時に取得するソース数の上限。既定4。
    */
   maxConcurrent?: number;
 }
 
 /**
- * ---------------------------------------------------------------
- * 急減ガード。リストが前回ポーリングの項目数の半分未満に縮んだ
+ * 🕐 急減ガード。リストが前回ポーリングの項目数の半分未満に縮んだ
  * 場合（かつ前回数が意味を持つほど大きかった場合）、終了判定を
  * 1ポーリング保留する。本物の大量復旧なら次の一貫したポーリングで
  * 閉じる。スコープ判定をすり抜けた形式変更や部分取得には、有効な
  * イベントを大量解決する代わりに回復するポーリングを1回与える。
- * ---------------------------------------------------------------
  */
 export const ACTIVE_SET_DROP_MIN_PREVIOUS = 20;
 /**
- * ------------------
- * 急減ガードの比率。前回件数のこの割合未満なら終了判定を保留する。
- * ------------------
+ * ✅ 急減ガードの比率。前回件数のこの割合未満なら終了判定を保留する。
  */
 export const ACTIVE_SET_DROP_RATIO = 0.5;
 /**
- * ------------------
- * 1ポーリングでこの件数を超える終了はダイジェストとして配信する。
- * ------------------
+ * 📡 1ポーリングでこの件数を超える終了はダイジェストとして配信する。
  */
 export const ACTIVE_SET_MASS_CLOSURE = 20;
 
@@ -143,8 +113,7 @@ const CIRCUIT_OPEN_SEC = 900;
 const MAX_RAW_PAYLOAD_CHARS = 64 * 1024 * 1024;
 
 /**
- * ------------------------------------------------------------------
- * jitter、指数 backoff、サーキットブレーカー付きポーリング scheduler。
+ * 🌋 jitter、指数 backoff、サーキットブレーカー付きポーリング scheduler。
  * 失敗した fetch はソース不調（"unknown"）として記録し、「イベント
  * なし」には決してしない。既存イベントを解決・期限切れにしては
  * ならず、復旧通知も引き起こしてはならない。
@@ -154,17 +123,14 @@ const MAX_RAW_PAYLOAD_CHARS = 64 * 1024 * 1024;
  * 緊急地震速報のような速報経路を塞がないようにする。配信フックの
  * 例外は取り込み自体の失敗にしない（イベントは保存済みであり、
  * 失敗扱いにすると次回 unchanged で遷移が失われる）。
- * ------------------------------------------------------------------
  */
 export class Scheduler {
   private timer: ReturnType<typeof setInterval> | null = null;
   private inFlight = new Set<string>();
   /*
-   * ------------------
-   * 起動後の初回ポーリングは初期同期として扱う。版更新で
+   * 📡 起動後の初回ポーリングは初期同期として扱う。版更新で
    * ハッシュ判定が変わると既存イベントが一斉に「更新」に
    * なり、過去情報が再配信される事故を防ぐ。
-   * ------------------
    */
   private syncedSources = new Set<string>();
   private tickRunning: Promise<IngestResult[]> | null = null;
@@ -319,12 +285,10 @@ export class Scheduler {
           });
         }
       }
-      // -----------------------------------------------------------
-      // Active-set 終了判定。正常に読めたリストにない＝終了。
+      // 🚨 Active-set 終了判定。正常に読めたリストにない＝終了。
       // fetch/parse の失敗はここに決して到達しない（下の catch が
       // 不調を記録し何も閉じない）。部分取得では実際に読めた
       // スコープ内だけを閉じる。
-      // -----------------------------------------------------------
       let closedCount = 0;
       let closureHeld: IngestResult['closureHeld'];
       if (activeSet) {
@@ -387,11 +351,10 @@ export class Scheduler {
         });
       }
       const jitter = 1 + (this.random01() - 0.5) * 0.2;
-      /* -----------------------------------------------------------
-         部分失敗は成功として扱う（読めた範囲は更新・終了判定済み）
+      /* 🚨 部分失敗は成功として扱う（読めた範囲は更新・終了判定済み）
          が、読めなかった範囲を不明として記録に残す。health は ok
          のまま、lastError に残して運用ステータスで表面化させる。
-         ----------------------------------------------------------- */
+       */
       const partialErrors = coverage?.partialErrors ?? [];
       if (partialErrors.length) {
         logger.warn('ingest partial failure', {
@@ -443,9 +406,7 @@ export class Scheduler {
       };
     } catch (err) {
       const errorClass = classifyError(err);
-      // ------------------
-      // 内部エラーはソースの不調として数えない。
-      // ------------------
+      // 🚨 内部エラーはソースの不調として数えない。
       const failures =
         errorClass === 'ATLAS_INTERNAL'
           ? state.consecutiveFailures
@@ -524,9 +485,7 @@ export class Scheduler {
   }
 
   /**
-   * ------------------
-   * 実行中の tick が終わるまで待つ（正常終了用）。
-   * ------------------
+   * 🚀 実行中の tick が終わるまで待つ（正常終了用）。
    */
   async waitIdle(): Promise<void> {
     await this.tickRunning?.catch(() => undefined);
@@ -534,11 +493,9 @@ export class Scheduler {
 }
 
 /**
- * ------------------------------------------------------------------
- * アダプタが返した coverage を検証・正規化する。スコープは文字列
+ * ⚠️ アダプタが返した coverage を検証・正規化する。スコープは文字列
  * のみ・重複なし・上限付き、部分失敗は秘匿化した短い文字列のみ。
  * 形が壊れていれば「判定できない」として null にし、閉じない。
- * ------------------------------------------------------------------
  */
 function normalizeCoverage(
   coverage: ActiveSetCoverage | null | undefined,

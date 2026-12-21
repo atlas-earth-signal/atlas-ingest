@@ -1,6 +1,5 @@
 /**
- * ------------------------------------------------------------------
- * ソースカタログ。全27経路（＋dummy）の表示名、出典表示、カバー範囲
+ * ⚙️ ソースカタログ。全27経路（＋dummy）の表示名、出典表示、カバー範囲
  * 注記の唯一の正本。利用側は内部 id を表示名として決して出しては
  * ならない。不明な id は中立的なラベルに解決する。
  *
@@ -9,13 +8,11 @@
  * 運用者が ATLAS_PUBLIC_SOURCES に列挙した場合にのみ公開される。
  * ATLAS_INTERNAL_SOURCES は通常公開のソースを隠す。
  * docs/source-coverage.md を参照。
- * ------------------------------------------------------------------
  */
 import type {Kind} from '@atlas-earth-signal/earth-signal-core';
 
 /**
- * ----------------------------------------------------------------
- * Active-set の意味論。ソースは現在有効な項目の集合をリストとして
+ * ✅ Active-set の意味論。ソースは現在有効な項目の集合をリストとして
  * 公開するため、正常に読めたリストにない項目は終了している。
  * `kinds` は終了判定が触れてよい種別、`closure` は不在項目の遷移先
  * ステータス（resolved = 現象が終了、expired = スナップショットが
@@ -24,7 +21,6 @@ import type {Kind} from '@atlas-earth-signal/earth-signal-core';
  * ストリーム、上限付きリスト、観測値）。そのようなイベントは明示的な
  * 解決報告か expiresAt でのみ閉じる。推測ではなく審査済みの判断と
  * するため、全ソースで宣言する。
- * ----------------------------------------------------------------
  */
 export interface ActiveSetMeta {
   kinds: Kind[];
@@ -33,9 +29,7 @@ export interface ActiveSetMeta {
 }
 
 /**
- * ------------------
- * 電文ストリーム種別向けの陳腐化期限セーフティネット（store 参照）。
- * ------------------
+ * 💡 電文ストリーム種別向けの陳腐化期限セーフティネット（store 参照）。
  */
 export interface StaleExpireMeta {
   kinds: Kind[];
@@ -43,9 +37,7 @@ export interface StaleExpireMeta {
 }
 
 /**
- * ------------------
- * ソースカタログ1件。表示名・出典・可視性・終了判定の正本である。
- * ------------------
+ * 📄 ソースカタログ1件。表示名・出典・可視性・終了判定の正本である。
  */
 export interface SourceMeta {
   id: string;
@@ -55,9 +47,7 @@ export interface SourceMeta {
   coverageNote: string | null;
   publicVisibility: 'public' | 'internal_only';
   /**
-   * ------------------
-   * implemented = アダプタあり、fixture = parse のみの足場、planned = 未着手
-   * ------------------
+   * 🧪 implemented = アダプタあり、fixture = parse のみの足場、planned = 未着手
    */
   implementation: 'implemented' | 'fixture' | 'planned';
   requiresCredential: boolean;
@@ -91,9 +81,7 @@ function meta(
 }
 
 /**
- * ------------------
- * 全ソースのカタログ。表示名と出典はここからのみ解決する。
- * ------------------
+ * 📄 全ソースのカタログ。表示名と出典はここからのみ解決する。
  */
 export const SOURCES: readonly SourceMeta[] = Object.freeze([
   meta('p2p', 'P2P地震情報', '気象庁', '出典：気象庁（再配信：P2P地震情報）', {
@@ -122,12 +110,10 @@ export const SOURCES: readonly SourceMeta[] = Object.freeze([
       scope: '単一取得（東京地方）',
     },
   }),
-  // --------------------------------------------------------------
-  // Atom 電文ストリーム。ローリングフィードにないことは全て問題なし
+  // ✅ Atom 電文ストリーム。ローリングフィードにないことは全て問題なし
   // ではない（集合種別は明示的な解除見出しで解決する）ため、active-set
   // による終了判定はしない。陳腐化期限のネットは、置き換えられた
   // 短命な電文が有効なまま残る期間を制限するだけである。
-  // --------------------------------------------------------------
   meta('jma-xml', '気象庁', '気象庁', '出典：気象庁', {
     implementation: 'implemented',
     staleExpire: [
@@ -141,10 +127,8 @@ export const SOURCES: readonly SourceMeta[] = Object.freeze([
       },
     ],
   }),
-  // ---------------------------------------------------------------
-  // 各ポーリングは水系の1/5を読む（シャードローテーション）ため、
+  // 🕐 各ポーリングは水系の1/5を読む（シャードローテーション）ため、
   // 終了判定は実際に読めた水系に限定され、complete には決してならない。
-  // ---------------------------------------------------------------
   meta(
     'kawabou',
     '国土交通省 川の防災情報',
@@ -167,10 +151,8 @@ export const SOURCES: readonly SourceMeta[] = Object.freeze([
     {
       implementation: 'implemented',
       coverageNote: '季節外は取得件数0件が正常。',
-      // -------------------------------------------------------------
-      // 検証済みの発行 CSV は現在の警報集合の全体。オフシーズンの
+      // 🌦️ 検証済みの発行 CSV は現在の警報集合の全体。オフシーズンの
       // 空の結果はデータなしであり、何も閉じない。
-      // -------------------------------------------------------------
       activeSet: {
         kinds: ['heat'],
         closure: 'resolved',
@@ -300,10 +282,8 @@ export const SOURCES: readonly SourceMeta[] = Object.freeze([
   }),
   meta('jma-risk', '気象庁 キキクル（危険度分布）', '気象庁', '出典：気象庁', {
     implementation: 'implemented',
-    // ------------------------------------------------------------
-    // 不在で閉じるのは都道府県別 hazard-risk 集約のみ。土砂／洪水
+    // 🗺️ 不在で閉じるのは都道府県別 hazard-risk 集約のみ。土砂／洪水
     // タイルのスナップショットは expiresAt で期限切れになる。
-    // ------------------------------------------------------------
     activeSet: {
       kinds: ['hazard-risk'],
       closure: 'resolved',
@@ -358,11 +338,9 @@ export const SOURCES: readonly SourceMeta[] = Object.freeze([
       implementation: 'implemented',
       publicVisibility: 'internal_only',
       coverageNote: '再配布条件のため既定無効（opt-in）。',
-      // ----------------------------------------------------------
-      // MLIT の地域リストは現在の通行止め集合。NEXCO の RSS は
+      // 📋 MLIT の地域リストは現在の通行止め集合。NEXCO の RSS は
       // ローリングウィンドウのため、そのスコープが対象になることはなく、
       // NEXCO 項目は不在では決して閉じない。
-      // ----------------------------------------------------------
       activeSet: {
         kinds: ['road-closure'],
         closure: 'resolved',
@@ -412,34 +390,26 @@ export const SOURCES: readonly SourceMeta[] = Object.freeze([
 const BY_ID = new Map(SOURCES.map(s => [s.id, s]));
 
 /**
- * ------------------
- * カタログにない id の表示名。内部 id をそのまま出さないための代替。
- * ------------------
+ * 🖥️ カタログにない id の表示名。内部 id をそのまま出さないための代替。
  */
 export const UNKNOWN_DISPLAY_NAME = '情報源不明';
 
 /**
- * ------------------
- * id からカタログ項目を引く。なければ null を返す。
- * ------------------
+ * 💡 id からカタログ項目を引く。なければ null を返す。
  */
 export function sourceMeta(id: string): SourceMeta | null {
   return BY_ID.get(id) ?? null;
 }
 
 /**
- * ------------------
- * id の表示名を返す。不明な id は中立的なラベルに解決する。
- * ------------------
+ * 🖥️ id の表示名を返す。不明な id は中立的なラベルに解決する。
  */
 export function displayNameFor(id: string): string {
   return BY_ID.get(id)?.displayName ?? UNKNOWN_DISPLAY_NAME;
 }
 
 /**
- * ------------------
- * メンテナンス tick 用に平坦化した陳腐化期限ルール。
- * ------------------
+ * 💡 メンテナンス tick 用に平坦化した陳腐化期限ルール。
  */
 export function staleExpireRules(): {
   sourceId: string;

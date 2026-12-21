@@ -1,50 +1,38 @@
 /**
- * ------------------------------------------------------------------
- * ingest 内部の共通処理。外部データは信頼しない前提で、型の絞り込み、
+ * 🔌 ingest 内部の共通処理。外部データは信頼しない前提で、型の絞り込み、
  * 文字列・数値の上限、HTML/XML エンティティの安全な復号、日付の
  * 実在確認、同時実行制限、容量上限付きキャッシュをここへ集約する。
  * 公開 API ではない（index.ts からは export しない）。
- * ------------------------------------------------------------------
  */
 
 export type Obj = Record<string, unknown>;
 
 /**
- * ------------------
- * オブジェクトでなければ空オブジェクトとして扱う。
- * ------------------
+ * 💡 オブジェクトでなければ空オブジェクトとして扱う。
  */
 export const obj = (v: unknown): Obj =>
   v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {};
 
 /**
- * ------------------
- * 配列でなければ空配列として扱う。
- * ------------------
+ * 💡 配列でなければ空配列として扱う。
  */
 export const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 /**
- * ------------------
- * 文字列でなければ代替値を返す。
- * ------------------
+ * 💡 文字列でなければ代替値を返す。
  */
 export const strOr = (v: unknown, fallback = ''): string =>
   typeof v === 'string' ? v : fallback;
 
 /**
- * ------------------
- * 上限を超えた文字列を切り詰める（末尾の空白は落とす）。
- * ------------------
+ * 💡 上限を超えた文字列を切り詰める（末尾の空白は落とす）。
  */
 export function capText(text: string, max: number): string {
   return text.length <= max ? text : text.slice(0, max).trimEnd();
 }
 
 /**
- * ------------------
- * 有限数で、かつ範囲内ならその値、そうでなければ null。
- * ------------------
+ * 💡 有限数で、かつ範囲内ならその値、そうでなければ null。
  */
 export function numInRange(
   v: number | null | undefined,
@@ -57,41 +45,31 @@ export function numInRange(
 }
 
 /**
- * ------------------
- * 緯度として妥当な値だけを通す。
- * ------------------
+ * 🗺️ 緯度として妥当な値だけを通す。
  */
 export const latitudeOrNull = (v: number | null | undefined): number | null =>
   numInRange(v, -90, 90);
 
 /**
- * ------------------
- * 経度として妥当な値だけを通す。
- * ------------------
+ * 🗺️ 経度として妥当な値だけを通す。
  */
 export const longitudeOrNull = (v: number | null | undefined): number | null =>
   numInRange(v, -180, 180);
 
 /**
- * ------------------
- * マグニチュードとして妥当な値だけを通す。
- * ------------------
+ * 💡 マグニチュードとして妥当な値だけを通す。
  */
 export const magnitudeOrNull = (v: number | null | undefined): number | null =>
   numInRange(v, -2, 10.5);
 
 /**
- * ------------------
- * 深さ（km）として妥当な値だけを通す。
- * ------------------
+ * 💡 深さ（km）として妥当な値だけを通す。
  */
 export const depthOrNull = (v: number | null | undefined): number | null =>
   numInRange(v, -5, 800);
 
 /*
- * ------------------
- * 都道府県名（JIS コード順）
- * ------------------
+ * 💡 都道府県名（JIS コード順）
  */
 export const PREFECTURE_NAMES: readonly string[] = Object.freeze([
   '北海道',
@@ -144,9 +122,7 @@ export const PREFECTURE_NAMES: readonly string[] = Object.freeze([
 ]);
 
 /**
- * ------------------
- * 都道府県コード（"01".."47"）から名前を引く。
- * ------------------
+ * 💡 都道府県コード（"01".."47"）から名前を引く。
  */
 export function prefectureNameByCode(code: string): string | null {
   if (!/^\d{2}$/.test(code)) return null;
@@ -154,9 +130,7 @@ export function prefectureNameByCode(code: string): string | null {
 }
 
 /*
- * ------------------
- * HTML / XML テキスト処理
- * ------------------
+ * 💡 HTML / XML テキスト処理
  */
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -169,12 +143,10 @@ const NAMED_ENTITIES: Record<string, string> = {
 };
 
 /**
- * ------------------------------------------------------------------
- * HTML エンティティを復号する。範囲外・サロゲートの数値参照は
+ * 🚨 HTML エンティティを復号する。範囲外・サロゲートの数値参照は
  * 例外にせず原文のまま残す（外部 HTML の `&#99999999;` で
  * String.fromCodePoint が RangeError を投げ、ポーリング全体が
  * 内部エラーになる事故を防ぐ）。
- * ------------------------------------------------------------------
  */
 export function decodeHtmlEntities(html: string): string {
   return html.replace(
@@ -202,9 +174,7 @@ export function decodeHtmlEntities(html: string): string {
 }
 
 /**
- * ------------------
- * 全角数字と全角コロンを半角へ寄せる。
- * ------------------
+ * 💡 全角数字と全角コロンを半角へ寄せる。
  */
 export function normalizeDigits(text: string): string {
   return text
@@ -213,9 +183,7 @@ export function normalizeDigits(text: string): string {
 }
 
 /**
- * ------------------
- * HTML 断片をテキスト化する（br は改行、タグは除去）。
- * ------------------
+ * 💡 HTML 断片をテキスト化する（br は改行、タグは除去）。
  */
 export function htmlToText(fragment: string): string {
   const s = fragment.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '');
@@ -223,11 +191,9 @@ export function htmlToText(fragment: string): string {
 }
 
 /**
- * ------------------------------------------------------------------
- * XML/HTML の単純なタグ本文を取り出す。CDATA の中身はそのまま、
+ * 💡 XML/HTML の単純なタグ本文を取り出す。CDATA の中身はそのまま、
  * それ以外はエンティティを復号し、入れ子タグはテキスト化する。
  * 名前空間接頭辞（geo:lat 等）はタグ名の一部としてそのまま扱う。
- * ------------------------------------------------------------------
  */
 export function xmlTagText(block: string, tag: string): string | null {
   const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -244,16 +210,12 @@ export function xmlTagText(block: string, tag: string): string | null {
 }
 
 /*
- * ------------------
- * 日付処理
- * ------------------
+ * 💡 日付処理
  */
 
 /**
- * ------------------------------------------------------------------
- * 実在する暦日・時刻だけを JST オフセット付き ISO 8601 にする。
+ * 🕐 実在する暦日・時刻だけを JST オフセット付き ISO 8601 にする。
  * 2月31日や25時のような値は Date の繰り上がりに任せず null を返す。
- * ------------------------------------------------------------------
  */
 export function jstIsoOrNull(
   year: number,
@@ -295,9 +257,7 @@ export function jstIsoOrNull(
 }
 
 /**
- * ------------------
- * 日本語日時（YYYY年M月D日 H時M分）から JST ISO を作る。
- * ------------------
+ * 🕐 日本語日時（YYYY年M月D日 H時M分）から JST ISO を作る。
  */
 export function parseJapaneseDatetime(text: string): string | null {
   const m = normalizeDigits(text).match(
@@ -307,20 +267,16 @@ export function parseJapaneseDatetime(text: string): string | null {
 }
 
 /**
- * ------------------------------------------------------------------
- * 解釈可能な日時文字列だけを通す（表記は元のまま保持する）。
+ * 🕐 解釈可能な日時文字列だけを通す（表記は元のまま保持する）。
  * externalId に時刻文字列を埋める経路があるため、ここで表記を
  * 変えると既存行と別行になってしまう。保存境界でUTC正規形へ
  * 寄せるのは occurredAt / expiresAt / sourceUpdatedAt 側の
  * 仕事である。不正な日付や異常な年代は null にする。
- * ------------------------------------------------------------------
  */
 export function isoOrNull(raw: string | null | undefined): string | null {
   if (!raw || typeof raw !== 'string') return null;
   const t = raw.trim();
-  // ------------------
-  // Date.parse が繰り上げてしまう実在しない日付を弾く。
-  // ------------------
+  // 💡 Date.parse が繰り上げてしまう実在しない日付を弾く。
   const datePart = t.match(
     /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/,
   );
@@ -344,12 +300,10 @@ export function isoOrNull(raw: string | null | undefined): string | null {
 }
 
 /**
- * ------------------------------------------------------------------
- * 気象庁電文の見出し（【...】の中身、または標題）から地域を
+ * 🌦️ 気象庁電文の見出し（【...】の中身、または標題）から地域を
  * 取り出す。jma-xml経路とdmdss経路で共有し、同一電文の地域が
  * 経路で食い違って照合できない状態を作らない。電文種別名
  * そのものや発表官署名は地域ではないため null を返す。
- * ------------------------------------------------------------------
  */
 export function telegramRegionFromHeadline(
   rawHead: string | null | undefined,
@@ -359,15 +313,11 @@ export function telegramRegionFromHeadline(
   if (!head0) return null;
   const volcano = head0.match(/^火山名[　\s]+(\S+?)[　\s]+/);
   if (volcano) return capText(volcano[1]!, 100);
-  // ------------------
-  // 後発地震注意情報・南海トラフ臨時情報は対象域が地域である。
-  // ------------------
+  // ⚠️ 後発地震注意情報・南海トラフ臨時情報は対象域が地域である。
   const advisoryArea = head0.match(/^(.+?)後発地震注意情報$/)?.[1];
   if (advisoryArea) return capText(advisoryArea, 100);
   if (head0.startsWith('南海トラフ')) return '南海トラフ';
-  // ------------------
-  // 電文種別そのものの見出しは地域ではない。
-  // ------------------
+  // 💡 電文種別そのものの見出しは地域ではない。
   if (
     [
       '地震情報',
@@ -404,17 +354,13 @@ export function telegramRegionFromHeadline(
 }
 
 /*
- * ------------------
- * 同時実行制限
- * ------------------
+ * 💡 同時実行制限
  */
 
 /**
- * ------------------------------------------------------------------
- * 同時実行数制限付き map。1件の失敗で残りを走らせ続けないよう、
+ * 🚨 同時実行数制限付き map。1件の失敗で残りを走らせ続けないよう、
  * 最初の失敗で新規着手を止め、進行中のものが終わるのを待ってから
  * その失敗を投げる（未処理の取得がポーリング終了後も残らない）。
- * ------------------------------------------------------------------
  */
 export async function mapLimit<T, R>(
   items: readonly T[],
@@ -441,10 +387,8 @@ export async function mapLimit<T, R>(
 }
 
 /**
- * ------------------------------------------------------------------
- * 同時実行数制限付きでジョブを実行し、失敗は Error 値として返す
+ * 🚨 同時実行数制限付きでジョブを実行し、失敗は Error 値として返す
  * （部分失敗を許容する束ね取得用）。着手は止めない。
- * ------------------------------------------------------------------
  */
 export async function mapLimitSettled<T, R>(
   items: readonly T[],
@@ -461,17 +405,13 @@ export async function mapLimitSettled<T, R>(
 }
 
 /*
- * ------------------
- * 容量上限付きキャッシュ
- * ------------------
+ * ⚡ 容量上限付きキャッシュ
  */
 
 /**
- * ------------------------------------------------------------------
- * 件数上限付き LRU キャッシュ。取得で新しさを更新し、上限到達時は
+ * ⚡ 件数上限付き LRU キャッシュ。取得で新しさを更新し、上限到達時は
  * 最も古いものから捨てる。無制限に育つプロセス内キャッシュによる
  * メモリリークを防ぐ。
- * ------------------------------------------------------------------
  */
 export class BoundedCache<V> {
   private map = new Map<string, V>();
@@ -514,16 +454,12 @@ export class BoundedCache<V> {
 }
 
 /*
- * ------------------
- * ログ・保存向けの秘匿化
- * ------------------
+ * 📁 ログ・保存向けの秘匿化
  */
 
 /**
- * ------------------------------------------------------------------
- * エラーテキストから URL と認証情報らしき値を伏せる。チケット付き
+ * 🔐 エラーテキストから URL と認証情報らしき値を伏せる。チケット付き
  * URL や Authorization の値がログ・ソース状態へ残らないようにする。
- * ------------------------------------------------------------------
  */
 export function redactSecrets(text: string): string {
   return text
@@ -536,9 +472,7 @@ export function redactSecrets(text: string): string {
 }
 
 /**
- * ------------------
- * エラーを秘匿化・切り詰めした1行テキストにする。
- * ------------------
+ * 🚨 エラーを秘匿化・切り詰めした1行テキストにする。
  */
 export function safeErrorText(err: unknown, max = 300): string {
   const message = err instanceof Error ? err.message : String(err);

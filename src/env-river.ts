@@ -12,23 +12,17 @@ import {
 import type {Obj} from './shared.ts';
 
 /**
- * ------------------------------------------------------------------
- * 国土交通省「川の防災情報」。都道府県別水系インデックスから
+ * 🌦️ 国土交通省「川の防災情報」。都道府県別水系インデックスから
  * 水系別現在値をシャード巡回で取得し、河川水位・雨量・ダム諸量の
  * スナップショットイベントにする。
- * ------------------------------------------------------------------
  */
 
 /*
- * ------------------
- * 川の防災情報（MLIT 河川水位）
- * ------------------
+ * 💡 川の防災情報（MLIT 河川水位）
  */
 const KAWABOU_FILES = 'https://www.river.go.jp/kawabou/file/files';
 const KAWABOU_SYSTEM = 'https://www.river.go.jp/kawabou/file/system';
-// ------------------
-// 都道府県コード（北海道は101-105に分割、その他は prefNo*100+1）。
-// ------------------
+// 💡 都道府県コード（北海道は101-105に分割、その他は prefNo*100+1）。
 const KAWABOU_PREF_CODES: number[] = [
   101,
   102,
@@ -38,21 +32,15 @@ const KAWABOU_PREF_CODES: number[] = [
   ...Array.from({length: 46}, (_, i) => (i + 2) * 100 + 1),
 ];
 const KAWABOU_SHARD_COUNT = 5;
-// -----------------------------------------------------------------
-// JIS コードによる都道府県名。tm ファイルはコードのみを持つため、
+// 📁 JIS コードによる都道府県名。tm ファイルはコードのみを持つため、
 // 都道府県（水系が見つかったインデックス由来）が観測局マスタなしで
 // 得られる最も具体的な可読地域である。
-// -----------------------------------------------------------------
 function kawabouPrefectureName(prefCode: number): string | null {
-  // ------------------
-  // 北海道サブコード101-105、その他は prefNo*100+1。
-  // ------------------
+  // 💡 北海道サブコード101-105、その他は prefNo*100+1。
   const prefNo = prefCode < 200 ? 1 : Math.floor(prefCode / 100);
   return PREFECTURE_NAMES[prefNo - 1] ?? null;
 }
-// ------------------
-// 超過レベルコード（stgOvlvl）-> 状態名。高い順。
-// ------------------
+// 💡 超過レベルコード（stgOvlvl）-> 状態名。高い順。
 const KAWABOU_LEVEL_STATES: [number, string][] = [
   [90, '氾濫発生水位超過'],
   [70, '氾濫危険水位超過'],
@@ -69,9 +57,7 @@ function kawabouStateName(ovlvl: number): string {
 }
 
 /**
- * ------------------
- * "2026/12/10 00:35" -> rsyslist 日付パス "20261210/0030/"（10分切り捨て）。
- * ------------------
+ * 📁 "2026/12/10 00:35" -> rsyslist 日付パス "20261210/0030/"（10分切り捨て）。
  */
 function kawabouDatePath(crntObsTime: unknown): string {
   const m =
@@ -86,9 +72,7 @@ function kawabouDatePath(crntObsTime: unknown): string {
 }
 
 /**
- * ------------------
- * 観測時刻 "2026/12/10 00:30"（JST）-> ISO 8601、または null。
- * ------------------
+ * 🕐 観測時刻 "2026/12/10 00:30"（JST）-> ISO 8601、または null。
  */
 function kawabouObsTimeIso(obsTime: unknown): string | null {
   const m =
@@ -99,9 +83,7 @@ function kawabouObsTimeIso(obsTime: unknown): string | null {
 }
 
 /**
- * ------------------
- * 水系コードは数字列のみを URL とスコープへ使う。
- * ------------------
+ * 💡 水系コードは数字列のみを URL とスコープへ使う。
  */
 function validRsysCd(value: unknown): string | null {
   const text =
@@ -114,9 +96,7 @@ function validRsysCd(value: unknown): string | null {
 }
 
 /**
- * ------------------
- * 観測局コードは短い英数字列のみを受け付ける。
- * ------------------
+ * 💡 観測局コードは短い英数字列のみを受け付ける。
  */
 function validStationCd(value: unknown): string | null {
   const text =
@@ -128,12 +108,11 @@ function validStationCd(value: unknown): string | null {
   return /^[A-Za-z0-9_-]{1,64}$/.test(text) ? text : null;
 }
 
-/* ---------------------------------------------------------------
-   水系別ファイルは雨量・水質・積雪など未使用の観測種別も含み
+/* 🌦️ 水系別ファイルは雨量・水質・積雪など未使用の観測種別も含み
    大きい（1水系で数百KB）。parse が使う項目だけへ射影してから
    束ね、生ペイロード保存とメモリの肥大を抑える。旧形式の
    バンドル（射影なし）も parse はそのまま読める。
-   --------------------------------------------------------------- */
+ */
 const KAWABOU_STG_FIELDS = ['obsFcd', 'stg', 'stgCcd', 'stgOvlvl', 'obsTime'];
 const KAWABOU_RAIN_FIELDS = ['obsFcd', 'rn10m', 'rn10mCcd', 'obsTime'];
 const KAWABOU_DAM_FIELDS = [
@@ -183,17 +162,14 @@ function slimKawabouTm(tm: Obj): Obj {
 }
 
 /**
- * ------------------
- * 川の防災情報のアダプタ。水位・雨量・ダムを水系単位で巡回する。
- * ------------------
+ * 🌦️ 川の防災情報のアダプタ。水位・雨量・ダムを水系単位で巡回する。
  */
 export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'kawabou',
   pollIntervalSec: 600,
   requiresCredential: false,
   async fetch(ctx: FetchContext) {
-    // ---------------------------------------------------------------
-    // 現在時刻 -> 都道府県別水系インデックス -> 水系別現在値。
+    // 🕐 現在時刻 -> 都道府県別水系インデックス -> 水系別現在値。
     // 全件走査は上流に過負荷をかけるため、各実行は
     // 10分タイムスロットでローテーションしながら水系の1/5を対象と
     // する（全量が揃うまで約50分）。全観測局が河川スナップショット
@@ -201,7 +177,6 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     // 重要度が上がる。ダム諸量は同じ水系別ファイルに同梱され
     // （tmList.tmDam、2026-12-12 に実確認）ダムスナップショット
     // イベントになるため、ダムのカバーで上流要求は増えない。
-    // ---------------------------------------------------------------
     const crnt = obj(
       parseJson(
         (await fetchText(ctx, `${KAWABOU_SYSTEM}/tmCrntTime.json`)).body,
@@ -214,9 +189,7 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       try {
         return obj(parseJson((await fetchText(ctx, url, {}, 15_000)).body));
       } catch {
-        // ------------------
-        // ファイル単位の失敗。そのファイルだけを除外
-        // ------------------
+        // 🚨 ファイル単位の失敗。そのファイルだけを除外
         return null;
       }
     };
@@ -254,10 +227,8 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     const shard = slot % KAWABOU_SHARD_COUNT;
     const sorted = [...rsysCodes].sort((a, b) => Number(a) - Number(b));
     const targets = sorted.filter((_, i) => i % KAWABOU_SHARD_COUNT === shard);
-    // -----------------------------------------------------------
-    // 射影はファイル取得直後に行い、全水系分の未射影オブジェクトを
+    // ⚡ 射影はファイル取得直後に行い、全水系分の未射影オブジェクトを
     // 同時に保持しない（メモリ上限対策）。
-    // -----------------------------------------------------------
     const tmLists = await mapLimit(targets, 8, async cd => {
       const tm = await fetchJsonOrNull(
         `${KAWABOU_FILES}/obslist/tm/rsyslist/${datePath}${cd}.json`,
@@ -309,12 +280,9 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       for (const rawRvr of arr(obj(system.tm).rvrInfo).slice(0, 500)) {
         const rvr = obj(rawRvr);
         /*
-         * ------------------
-         * 河川水位（tmStg）: 全観測所スナップショット
-         * ------------------
+         * 💡 河川水位（tmStg）: 全観測所スナップショット
          */
-        // --------------------------------------------------------
-        // 掲載された全観測局がイベント1件（dam と同じスナップ
+        // 📡 掲載された全観測局がイベント1件（dam と同じスナップ
         // ショット意味論。Webクライアントは river 全量シードと counts の
         // 突き合わせで網羅性を表示する）。平常・欠測は severity
         // info で、配信の既定しきい値（medium）未満のため
@@ -327,7 +295,6 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         // 無変更の再ポーリングでは metadata も同一となり
         // updatedAt は進まない。欠測局も値 null で残すため、
         // 欠測の出入りで閉鎖／再開を繰り返さない。
-        // --------------------------------------------------------
         for (const rawEntry of arr(obj(rvr.tmList).tmStg).slice(0, 5000)) {
           const e = obj(rawEntry);
           const code = validStationCd(e.obsFcd);
@@ -349,11 +316,9 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
               : 'low';
           out.push({
             sourceId: 'kawabou',
-            // -------------------------------------------------------
-            // 観測局ごとに安定。観測時刻はポーリングごとに変わり、
+            // 🕐 観測局ごとに安定。観測時刻はポーリングごとに変わり、
             // そのたびに新しいイベントを作ってはならない。リスト
             // からの不在で閉じる（active set、シャード範囲内）。
-            // -------------------------------------------------------
             externalId: `kawabou-${code}`,
             kind: 'river',
             title: prefecture
@@ -365,11 +330,9 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
               : missing
                 ? `${prefecture ? `${prefecture}の` : ''}河川観測所は欠測中です。`
                 : `${prefecture ? `${prefecture}の` : ''}河川観測所の水位は平常です。`,
-            // ------------------------------------------------
-            // 観測局／河川／水系名は tm ファイルにないため null を
+            // 📁 観測局／河川／水系名は tm ファイルにないため null を
             // 維持する。都道府県が可読な地域であり、コードは
             // 運用者向けに metadata に残す。
-            // ------------------------------------------------
             region: prefecture,
             severity,
             occurredAt: exceeding ? kawabouObsTimeIso(obsTime) : null,
@@ -388,16 +351,12 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           });
         }
         /*
-         * ------------------
-         * 雨量（tmRn）: river metric=rain スナップショット
-         * ------------------
+         * 🌦️ 雨量（tmRn）: river metric=rain スナップショット
          */
-        // --------------------------------------------------------
-        // a2s の river 全量（約1.4万件）は水位観測局だけでは
+        // 🌦️ a2s の river 全量（約1.4万件）は水位観測局だけでは
         // 届かず、雨量観測局（metric=rain）を含む。同じ水系別
         // ファイルに同梱されるため上流要求は増えない。常時 info
         // で、平常時の内容安定・欠測 null は水位と同じ扱い。
-        // --------------------------------------------------------
         for (const rawEntry of arr(obj(rvr.tmList).tmRn).slice(0, 5000)) {
           const e = obj(rawEntry);
           const code = validStationCd(e.obsFcd);
@@ -441,19 +400,15 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           });
         }
         /*
-         * ------------------
-         * ダム諸量（tmDam）
-         * ------------------
+         * 💡 ダム諸量（tmDam）
          */
-        // --------------------------------------------------------
-        // スナップショット意味論（tide と同様）。掲載された各ダムが
+        // 📁 スナップショット意味論（tide と同様）。掲載された各ダムが
         // イベント1件で、その水系シャードが読まれたとき（約50分ごと）
         // に更新され、その水系リストからの不在で閉じる（active set、
         // 河川と同じスコープ）。値を信頼するのは品質コード（…Ccd）が
         // 0の場合のみ。実データは欠測／該当なしの量に代用ゼロ付きで
         // 140/160/190 を使うため、それらを本物のゼロと読んでは決して
         // ならない。ダム／河川／水系名は tm ファイルにない。
-        // --------------------------------------------------------
         for (const rawEntry of arr(obj(rvr.tmList).tmDam).slice(0, 2000)) {
           const e = obj(rawEntry);
           const code = validStationCd(e.obsFcd);
@@ -468,9 +423,7 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           const inflow = valid(e.allSink, e.allSinkCcd);
           const outflow = valid(e.allDisch, e.allDischCcd);
           const discharging = outflow !== null && outflow > 0;
-          // ------------------
-          // 時刻が読めなくても掲載自体は残す（不在として閉じない）。
-          // ------------------
+          // 🕐 時刻が読めなくても掲載自体は残す（不在として閉じない）。
           const observedAt =
             kawabouObsTimeIso(e.obsTime) ??
             kawabouObsTimeIso(data.crnt_obs_time);
@@ -503,9 +456,7 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
             severity: 'info',
             occurredAt: observedAt,
             metadata: {
-              // ------------------
-              // a2s互換のスナップショットフィールド。
-              // ------------------
+              // 💡 a2s互換のスナップショットフィールド。
               damCode: code,
               observedAt,
               discharging,
@@ -534,12 +485,10 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     return out;
   },
   parseActiveSet(raw) {
-    // -------------------------------------------------------------
-    // coverage ＝今回のポーリングで現在値を読めた水系（5分割の
+    // 🕐 coverage ＝今回のポーリングで現在値を読めた水系（5分割の
     // うち1シャード）。全観測局・全ダムがスナップショットとして
     // present になるため、閉じるのはリスト自体から消えたもの
     // だけである。
-    // -------------------------------------------------------------
     const data = obj(parseJson(raw));
     const scopes = [
       ...new Set(

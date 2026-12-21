@@ -18,38 +18,29 @@ import {
 } from './shared.ts';
 
 /**
- * ------------------------------------------------------------------
- * 総務省消防庁の災害情報一覧と被害報 PDF。PDF 被害表は抽出が
+ * 📋 総務省消防庁の災害情報一覧と被害報 PDF。PDF 被害表は抽出が
  * 証明可能に安全な場合のみ構造化する（fdma-pdf.ts 参照）。
- * ------------------------------------------------------------------
  */
 
 /**
- * ------------------
- * 全角数字 -> 半角。報告タイトル用（共通実装）。
- * ------------------
+ * 💡 全角数字 -> 半角。報告タイトル用（共通実装）。
  */
 const normalizeFullWidthDigits = normalizeDigits;
 
 /**
- * ------------------
- * 令和N年M月D日 -> ISO 日付（JST 真夜中）、または null。
- * ------------------
+ * 💡 令和N年M月D日 -> ISO 日付（JST 真夜中）、または null。
  */
 function reiwaDateIso(year: string, month: string, day: string): string | null {
   const reiwaYear = Number(year);
   if (!Number.isInteger(reiwaYear) || reiwaYear < 1 || reiwaYear > 99) {
     return null;
   }
-  // ------------------
-  // 実在する暦日だけを通す（2月31日等を弾く）。
-  // ------------------
+  // 💡 実在する暦日だけを通す（2月31日等を弾く）。
   return jstIsoOrNull(2018 + reiwaYear, Number(month), Number(day));
 }
 
 /**
- * ------------------------------------------------------------------
- * HTML インデックス（災害情報一覧）からの FDMA 災害報告。各
+ * 🚨 HTML インデックス（災害情報一覧）からの FDMA 災害報告。各
  * エントリは PDF（被害及び消防機関等の対応状況 第N報）へリンクし、
  * インデックスタイトルが災害日、報告番号、更新日を持つ。
  *
@@ -61,7 +52,6 @@ function reiwaDateIso(year: string, month: string, day: string): string | null {
  * 報告版を1回だけ取得する。失敗した PDF でポーリングを失敗させる
  * ことは決してない。再起動後、ウィンドウから外れた報告は構造化
  * 被害を失う（見出しイベントは残る）。内容は出典表示付き PDL 1.0。
- * ------------------------------------------------------------------
  */
 const FDMA_PDF_CACHE = new BoundedCache<FdmaReportExtraction>(128);
 const FDMA_RECENT_MS = 90 * 24 * 3600_000;
@@ -86,9 +76,7 @@ function parseFdmaIndex(html: string): FdmaIndexEntry[] {
     /<a href="(\/disaster\/info\/items\/[^"]+\.pdf)"[^>]*>([\s\S]*?)<\/a>/g,
   )) {
     const path = m[1]!;
-    // ------------------
-    // インデックスは各報告を2回掲載する
-    // ------------------
+    // 💡 インデックスは各報告を2回掲載する
     if (seen.has(path)) continue;
     seen.add(path);
     const title = capText(
@@ -123,10 +111,8 @@ function parseFdmaIndex(html: string): FdmaIndexEntry[] {
 }
 
 /**
- * ------------------------------------------------------------------
- * 生ペイロードに埋め込まれた PDF 抽出結果を検証する。形が崩れて
+ * 🧩 生ペイロードに埋め込まれた PDF 抽出結果を検証する。形が崩れて
  * いれば見出しのみに落とし、型の合わない被害数を表示しない。
- * ------------------------------------------------------------------
  */
 function validateExtraction(value: unknown): FdmaReportExtraction {
   const extraction = obj(value);
@@ -175,9 +161,7 @@ function validateExtraction(value: unknown): FdmaReportExtraction {
 }
 
 /**
- * ------------------
- * 消防庁 災害情報一覧のアダプタ。直近報はPDF被害表も検証する。
- * ------------------
+ * ✅ 消防庁 災害情報一覧のアダプタ。直近報はPDF被害表も検証する。
  */
 export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'fdma',
@@ -190,9 +174,7 @@ export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       .filter(e => {
         if (e.occurredAt === null) return true;
         const age = ctx.now.getTime() - Date.parse(e.occurredAt);
-        // ------------------
-        // 未来日付の報告を「直近」として取得しない。
-        // ------------------
+        // 📥 未来日付の報告を「直近」として取得しない。
         return age >= -86400_000 && age <= FDMA_RECENT_MS;
       })
       .slice(0, FDMA_MAX_PDFS_PER_POLL);
@@ -206,9 +188,7 @@ export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         return;
       }
       try {
-        // ------------------
-        // 上限付きで読みながら判定する（全量読んでから捨てない）。
-        // ------------------
+        // ✅ 上限付きで読みながら判定する（全量読んでから捨てない）。
         const data = await fetchBytes(
           ctx,
           pdfUrl,
@@ -219,9 +199,7 @@ export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         FDMA_PDF_CACHE.set(cacheKey, extraction);
         reports[entry.path] = extraction;
       } catch {
-        // ------------------
-        // 1報告の PDF が失敗しても、そのイベントは見出しのみのまま。
-        // ------------------
+        // 🚨 1報告の PDF が失敗しても、そのイベントは見出しのみのまま。
       }
     });
     return {
@@ -230,9 +208,7 @@ export const fdmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     };
   },
   parse(raw) {
-    // ------------------
-    // 旧生ペイロードはインデックス HTML のみである。
-    // ------------------
+    // 💡 旧生ペイロードはインデックス HTML のみである。
     const bundle = raw.trimStart().startsWith('{') ? obj(parseJson(raw)) : null;
     const indexHtml = bundle ? str(bundle.indexHtml) : raw;
     if (!indexHtml) {

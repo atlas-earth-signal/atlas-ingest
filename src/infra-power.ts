@@ -16,25 +16,18 @@ import {
 import type {Obj} from './shared.ts';
 
 /**
- * ------------------------------------------------------------------
- * 停電アダプタ（送配電事業者10社）。1事業者の失敗はその
+ * 🚨 停電アダプタ（送配電事業者10社）。1事業者の失敗はその
  * スコープだけを除外し、全滅時のみ失敗する。
- * ------------------------------------------------------------------
  */
 
 /*
- * ------------------
- * power-outage: 送配電事業者10社
- * ------------------
+ * 💡 power-outage: 送配電事業者10社
  */
-/* ================================================================== */
 
-// ------------------------------------------------------------------
-// TEPCO 都道府県別 XML。サイトは全訪問者に固定 cookie
+// ⚠️ TEPCO 都道府県別 XML。サイトは全訪問者に固定 cookie
 // （teideninfo-auth）を設定し、XML はそれを要求する。これは
 // サイト自体の公開 cookie であり、認証情報ではない。TEPCO の
 // 再配布制限がこのデータに適用されることに注意。
-// ------------------------------------------------------------------
 const TEPCO_XML_BASE = 'https://teideninfo.tepco.co.jp/flash/xml/';
 const TEPCO_PREFECTURES: Array<[string, string]> = [
   ['08', '茨城県'],
@@ -68,9 +61,7 @@ const HOKURIKU_PREFECTURES: Array<[string, string, number]> = [
   ['18', '福井県', 12],
   ['21', '岐阜県', 2],
 ];
-// ------------------
-// 中部電力のページは広域停電のみをカバーする（局所停電は不在）。
-// ------------------
+// 💡 中部電力のページは広域停電のみをカバーする（局所停電は不在）。
 const CHUDEN_URL =
   'https://teiden.powergrid.chuden.co.jp/p/teiden_kosu/index.html';
 const CHUDEN_PREFECTURES: Array<[string, string]> = [
@@ -135,9 +126,7 @@ const POWER_COMPANY_NAMES: Record<string, [string, string]> = {
 };
 
 /*
- * ------------------
- * 共通停電パーサ
- * ------------------
+ * 💡 共通停電パーサ
  */
 
 interface PowerMuni {
@@ -166,9 +155,7 @@ function sumKnown(munis: PowerMuni[]): number | null {
 }
 
 /**
- * ------------------
- * "約200軒" / "10戸未満" / "-" -> [households, lessThan]。読み取り不能 -> [null, false]。
- * ------------------
+ * 💡 "約200軒" / "10戸未満" / "-" -> [households, lessThan]。読み取り不能 -> [null, false]。
  */
 function parseHouseholdLabel(raw: string): [number | null, boolean] {
   let text = (raw ?? '').replace(/[\s　]+/g, '');
@@ -187,9 +174,7 @@ function parseHouseholdLabel(raw: string): [number | null, boolean] {
 }
 
 /**
- * ------------------
- * 実在する JST 日時だけを ISO 化する。
- * ------------------
+ * 🕐 実在する JST 日時だけを ISO 化する。
  */
 function jstIso(
   y: number,
@@ -223,9 +208,7 @@ function tableRows(html: string): string[][] {
 class PowerParseError extends Error {}
 
 /*
- * ------------------
- * HEPCO（北海道、1ページ）
- * ------------------
+ * 💡 HEPCO（北海道、1ページ）
  */
 function hepcoUpdatedAt(html: string, now: Date): string | null {
   const m = html.match(/(\d{1,2})月(\d{1,2})日\s*(\d{1,2})時(\d{1,2})分現在/);
@@ -287,9 +270,7 @@ function parseHepcoPage(html: string, now: Date): PowerResult {
 }
 
 /*
- * ------------------
- * 北陸（都道府県別ページ、全市区町村掲載）
- * ------------------
+ * 💡 北陸（都道府県別ページ、全市区町村掲載）
  */
 function parseHokurikuPage(html: string, expectedUnits: number): PowerResult {
   const munis: PowerMuni[] = [];
@@ -320,9 +301,7 @@ function parseHokurikuPage(html: string, expectedUnits: number): PowerResult {
 }
 
 /*
- * ------------------
- * 中部電力（1ページ、5県、広域停電のみ）
- * ------------------
+ * 💡 中部電力（1ページ、5県、広域停電のみ）
  */
 function parseChudenPage(html: string): Record<string, PowerResult> {
   const titleAt = html.indexOf('市町村別停電戸数の記録');
@@ -405,9 +384,7 @@ function parseChudenPage(html: string): Record<string, PowerResult> {
 }
 
 /*
- * ------------------
- * 四国電力（四国、都道府県別、事象ブロック）
- * ------------------
+ * 💡 四国電力（四国、都道府県別、事象ブロック）
  */
 function parseYondenPage(html: string): PowerResult {
   const pub = html.match(/pubdate">([^<]+)</);
@@ -458,10 +435,8 @@ function parseYondenPage(html: string): PowerResult {
         districts: [],
       };
       entry.districts.push(...towns);
-      // ----------------------------------------------------------------
-      // 市別件数は事象ごとにしか存在しない。事象が単一市区町村に
+      // 📄 市別件数は事象ごとにしか存在しない。事象が単一市区町村に
       // またがる場合にのみ帰属させる。
-      // ----------------------------------------------------------------
       if (realCities.length === 1) {
         entry.households = (entry.households ?? 0) + households;
         entry.lessThan = entry.lessThan || lessThan;
@@ -477,9 +452,7 @@ function parseYondenPage(html: string): PowerResult {
 }
 
 /*
- * ------------------
- * 九州電力（静的 XML 集合）
- * ------------------
+ * 💡 九州電力（静的 XML 集合）
  */
 function parseKyudenRegionList(xml: string): Array<[string, string]> {
   const regions = [
@@ -528,9 +501,7 @@ function parseKyudenRegion(
 }
 
 /*
- * ------------------
- * 関西電力（静的 JSON ツリー）
- * ------------------
+ * 💡 関西電力（静的 JSON ツリー）
  */
 interface KansaiNode {
   code: string;
@@ -556,9 +527,7 @@ function kansaiNode(
   let code = node.code;
   let name = node.name;
   if (rootCode !== null) {
-    // ------------------
-    // 実全地域ファイルはルートのコード／名前を省略し得る。ルートのみ補完する。
-    // ------------------
+    // 📁 実全地域ファイルはルートのコード／名前を省略し得る。ルートのみ補完する。
     code = typeof code === 'string' && code ? code : rootCode;
     name = typeof name === 'string' && name ? name : '';
   }
@@ -616,9 +585,7 @@ function parseKansaiTree(
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new PowerParseError('関西電力: ルートがオブジェクトではありません');
   }
-  // ------------------
-  // どこにも停電なし
-  // ------------------
+  // 💡 どこにも停電なし
   if (Object.keys(data).length === 0) return null;
   const root = kansaiNode(data, 0, expectedCode === '00' ? expectedCode : null);
   if (root.code !== expectedCode) {
@@ -669,9 +636,7 @@ function kansaiTreeToResult(
 }
 
 /*
- * ------------------
- * 中国電力（都道府県別静的 HTML）
- * ------------------
+ * 💡 中国電力（都道府県別静的 HTML）
  */
 function parseChugokuPage(html: string): PowerResult {
   const plain = html.replace(/<[^>]+>/g, '').replace(/\s+/g, '');
@@ -702,9 +667,7 @@ function parseChugokuPage(html: string): PowerResult {
 }
 
 /*
- * ------------------
- * 沖縄電力（静的 XML API）
- * ------------------
+ * 🔌 沖縄電力（静的 XML API）
  */
 function xmlAttrs(attrText: string): Record<string, string> {
   const attrs: Record<string, string> = {};
@@ -791,9 +754,7 @@ function parseOkidenMapXml(xml: string): PowerResult {
 }
 
 /*
- * ------------------
- * TEPCO / 東北電力（adapters.py 自体で解析）
- * ------------------
+ * 🔄 TEPCO / 東北電力（adapters.py 自体で解析）
  */
 function tepcoHouseholds(body: string): number | null {
   const m = body.match(/<停電軒数>([^<]*)<\/停電軒数>/);
@@ -830,9 +791,7 @@ function parseTepcoFeed(prefName: string, xml: string): PowerResult {
       lessThan: false,
       districts: [],
     });
-    // ------------------
-    // externalId の安定性のため地域コードを保持する
-    // ------------------
+    // 💡 externalId の安定性のため地域コードを保持する
     (munis[munis.length - 1] as PowerMuni & {code?: string}).code = m[1];
   }
   return {
@@ -891,9 +850,7 @@ function parseTohokuFeed(prefName: string, json: string): PowerResult {
 }
 
 /*
- * ------------------
- * fetch バンドル
- * ------------------
+ * 💡 fetch バンドル
  */
 
 interface PowerFeed {
@@ -901,18 +858,14 @@ interface PowerFeed {
   prefCode: string;
   prefName: string;
   raw?: string;
-  // ------------------
-  // 関西バンドル
-  // ------------------
+  // 💡 関西バンドル
   kansai?: {
     rootText: string;
     lastModifiedText: string | null;
     prefTexts: Record<string, string | null>;
     cityTexts: Record<string, string>;
   };
-  // ------------------
-  // 九州バンドル
-  // ------------------
+  // 💡 九州バンドル
   kyuden?: {listXml: string; regionXmls: Record<string, string>};
   expectedUnits?: number;
 }
@@ -924,9 +877,7 @@ async function fetchKansaiFeed(ctx: FetchContext): Promise<PowerFeed> {
       await fetchText(ctx, `${KANSAI_BASE}lastmodified-HP.json`)
     ).body;
   } catch {
-    // ------------------
-    // 報告時刻は補助情報である
-    // ------------------
+    // 🕐 報告時刻は補助情報である
     lastModifiedText = null;
   }
   const rootText = (await fetchText(ctx, `${KANSAI_BASE}00.json`)).body;
@@ -952,9 +903,7 @@ async function fetchKansaiFeed(ctx: FetchContext): Promise<PowerFeed> {
                   await fetchText(ctx, `${KANSAI_BASE}${city.code}.json`)
                 ).body;
               } catch {
-                // ------------------
-                // 区詳細は利用不可。市レベルを保持する
-                // ------------------
+                // 💡 区詳細は利用不可。市レベルを保持する
               }
             }
           }
@@ -962,9 +911,7 @@ async function fetchKansaiFeed(ctx: FetchContext): Promise<PowerFeed> {
           prefText = null;
         }
       } catch {
-        // ------------------
-        // 都道府県別ファイルは 404 になり得る。parse で集約にフォールバック
-        // ------------------
+        // 📁 都道府県別ファイルは 404 になり得る。parse で集約にフォールバック
         prefText = null;
       }
       prefTexts[code] = prefText;
@@ -1000,9 +947,7 @@ function kansaiFeedResults(
     const prefText = bundle.prefTexts[code];
     const tree = prefText ? parseKansaiTree(prefText, code) : null;
     if (!tree) {
-      // ------------------
-      // 都道府県別ファイルなし。公式の都道府県集約を出す。
-      // ------------------
+      // 📁 都道府県別ファイルなし。公式の都道府県集約を出す。
       out.push([
         code,
         name,
@@ -1029,9 +974,7 @@ function kansaiFeedResults(
             const cityTree = parseKansaiTree(cityText, city.code);
             if (cityTree) city.children = cityTree.children;
           } catch {
-            // ------------------
-            // 市レベルを保持する
-            // ------------------
+            // 💡 市レベルを保持する
           }
         }
       }
@@ -1042,14 +985,12 @@ function kansaiFeedResults(
 }
 
 /**
- * ------------------------------------------------------------------
- * 一般送配電事業者全10社の停電。イベントになるのは影響世帯が
+ * 🚨 一般送配電事業者全10社の停電。イベントになるのは影響世帯が
  * 1世帯以上の市区町村のみ。1つの事業者／都道府県スコープの失敗は
  * そのスコープを除外し、ポーリングが失敗するのは全失敗の場合のみ。
  * 中部電力は広域停電のみをカバーする。（注記: 中部電力／沖縄電力は
  * 一部のネットワークから 403 を返し、キャプチャで検証した。到達性の
  * 確認が必要である。）
- * ------------------------------------------------------------------
  */
 export const powerOutageAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'power-outage',
@@ -1201,10 +1142,8 @@ export const powerOutageAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     return parsePowerOutage(raw).items;
   },
   parseActiveSet(raw) {
-    // ------------------------------------------------------------
-    // coverage は実際に解析できた事業者×都道府県スコープごと。
+    // 🚨 coverage は実際に解析できた事業者×都道府県スコープごと。
     // 失敗したスコープがその市区町村を閉じることは決してない。
-    // ------------------------------------------------------------
     const {items, scopes, partialErrors} = parsePowerOutage(raw);
     return {
       events: items,
@@ -1218,9 +1157,7 @@ export const powerOutageAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /**
- * ------------------
- * 停電の全ポーリングが読む全ての事業者×都道府県スコープ。
- * ------------------
+ * 🕐 停電の全ポーリングが読む全ての事業者×都道府県スコープ。
  */
 const POWER_EXPECTED_SCOPES: string[] = [
   ...TEPCO_PREFECTURES.map(([code]) => `tepco:${code}`),
@@ -1236,10 +1173,8 @@ const POWER_EXPECTED_SCOPES: string[] = [
 ];
 
 /**
- * ------------------------------------------------------------------
- * 事業者ごとに受け付ける都道府県コード→名前。バンドル内の
+ * 💡 事業者ごとに受け付ける都道府県コード→名前。バンドル内の
  * company/prefCode/prefName を信頼せず、スコープ偽装を防ぐ。
- * ------------------------------------------------------------------
  */
 const POWER_FEED_PREFECTURES: Record<string, Map<string, string>> = {
   tepco: new Map(TEPCO_PREFECTURES),
@@ -1311,11 +1246,9 @@ function parsePowerOutage(raw: string): {
         muni.code && /^[A-Za-z0-9_-]{1,32}$/.test(muni.code)
           ? muni.code
           : undefined;
-      // ---------------------------------------------------------
-      // 事業者＋地域ごとに安定。世帯数はポーリングごとに変わり、
+      // 🕐 事業者＋地域ごとに安定。世帯数はポーリングごとに変わり、
       // 同一性ではなく内容である。事業者／都道府県リストにない
       // 市区町村は復旧したものとする。
-      // ---------------------------------------------------------
       const externalId =
         company === 'tepco' && code
           ? `power-tepco-${code}`
@@ -1361,9 +1294,7 @@ function parsePowerOutage(raw: string): {
     const company = strOr(feedObj.company);
     const prefCode = strOr(feedObj.prefCode);
     const expectedName = POWER_FEED_PREFECTURES[company]?.get(prefCode);
-    // ------------------
-    // 未知の事業者・都道府県は無視する。
-    // ------------------
+    // 💡 未知の事業者・都道府県は無視する。
     if (!expectedName) continue;
     const feedKey = `${company}:${prefCode}`;
     if (seenFeeds.has(feedKey)) continue;
@@ -1471,17 +1402,13 @@ function parsePowerOutage(raw: string): {
           );
           break;
         default:
-          // ------------------
-          // bundle 内の不明な会社。無視する
-          // ------------------
+          // 💡 bundle 内の不明な会社。無視する
           break;
       }
     } catch (err) {
-      // ------------------------------------------------------------
-      // スコープ単位の失敗。この事業者／都道府県だけを除外する。
+      // ⚠️ スコープ単位の失敗。この事業者／都道府県だけを除外する。
       // （統一したスコープ除外が原則であり、壊れた
       // 1都道府県が他の9事業者を覆い隠すことを避ける。）
-      // ------------------------------------------------------------
       if (err instanceof PowerParseError || err instanceof SourceFormatError) {
         partialErrors.push(`${company}:${prefCode}: ${safeErrorText(err)}`);
         continue;

@@ -61,9 +61,7 @@ describe('adapter registry', () => {
       'nowphas',
       'xroad',
     ]);
-    // ------------------
-    // 全アダプタ id がカタログに存在する
-    // ------------------
+    // 💡 全アダプタ id がカタログに存在する
     for (const a of [...IMPLEMENTED_ADAPTERS, ...FIXTURE_ADAPTERS]) {
       expect(SOURCES.some(s => s.id === a.id)).toBe(true);
     }
@@ -106,16 +104,12 @@ describe('adapter parsing (fixtures)', () => {
     expect(e?.kind).toBe('quake');
     expect(e?.magnitude).toBe(6.1);
     expect(e?.title).toContain('宮城県沖');
-    // ------------------
-    // オフセットなし JST スラッシュ形式タイムスタンプは UTC 正規形へ寄せられる。
-    // ------------------
+    // 💡 オフセットなし JST スラッシュ形式タイムスタンプは UTC 正規形へ寄せられる。
     expect(e?.occurredAt).toBe('2026-12-12T00:59:00Z');
     expect(e?.metadata?.issueType).toBe('DetailScale');
     expect(e?.metadata?.reviewStatus).toBe('preliminary');
     expect(e?.metadata?.sourceUpdatedAt).toBe('2026-12-12T01:01:00Z');
-    // ------------------
-    // 観測点別震度と津波区分が構造化される（不正コードは落ちる）。
-    // ------------------
+    // 🌋 観測点別震度と津波区分が構造化される（不正コードは落ちる）。
     expect(e?.metadata?.intensityPoints).toEqual([
       {pref: '宮城県', addr: '石巻市', scale: 50, isArea: false},
       {pref: '宮城県', addr: '宮城県北部', scale: 40, isArea: true},
@@ -241,9 +235,7 @@ describe('adapter parsing (fixtures)', () => {
     expect(auto?.metadata?.reviewStatus).toBe('preliminary');
     const [odd] = usgsAdapter.parse(mk('deleted'));
     expect(odd?.metadata?.reviewStatus).toBeNull();
-    // ------------------
-    // EMSC に review フラグはない。不明だが auth/lastupdate/magtype は保持する。
-    // ------------------
+    // 🧩 EMSC に review フラグはない。不明だが auth/lastupdate/magtype は保持する。
     const [emsc] = emscAdapter.parse(
       JSON.stringify({
         features: [
@@ -553,9 +545,7 @@ describe('jma-xml telegram classification', () => {
     const warning = events[0]!;
     expect(warning.externalId).toBe('jma-xml:VPWW53:170000');
     expect(warning.region).toBe('石川県');
-    // ------------------
-    // 注意報のみ
-    // ------------------
+    // ⚠️ 注意報のみ
     expect(warning.severity).toBe('low');
     expect(warning.state).toBe('active');
     expect(events.find(e => e.kind === 'sediment')?.severity).toBe('high');
@@ -590,13 +580,11 @@ describe('jma-xml telegram classification', () => {
   });
 
   test('history window collapses to latest telegram per warning series', () => {
-    // --------------------------------------------------------------
-    // Atom フィードは履歴ウィンドウで、同じ区域の過去電文が新しい
+    // 🌦️ Atom フィードは履歴ウィンドウで、同じ区域の過去電文が新しい
     // 順に並ぶ。最新が全解除なら系列は resolved 1件だけになり、
     // 過去の発表電文で再び active に戻ってはならない。R06 の
     // 時系列（VPWP50）・集約定時（VPWS50）も同じ警報の再掲として
     // イベント化しない。
-    // --------------------------------------------------------------
     const raw = [
       feed('extra', [
         entry(
@@ -667,9 +655,7 @@ describe('jma-xml telegram classification', () => {
     expect(events[0]?.state).toBe('resolved');
     expect(events[0]?.occurredAt).toBe('2026-12-12T11:31:26Z');
     expect(events[1]?.state).toBe('active');
-    // ------------------
-    // 同一電文の再取得は同じ系列・同じ内容になる。
-    // ------------------
+    // 📥 同一電文の再取得は同じ系列・同じ内容になる。
     expect(jmaXmlAdapter.parse(raw)).toEqual(events);
   });
 
@@ -764,10 +750,8 @@ describe('jma-xml telegram classification', () => {
       ]),
     ].join('\n');
     const events = jmaXmlAdapter.parse(raw);
-    // ----------------------------------------------------------
-    // 週間天気予報（VPFW50）と天気概況（VPFG50）は forecast。
+    // ⚠️ 週間天気予報（VPFW50）と天気概況（VPFG50）は forecast。
     // outlook は早期注意・警報級の可能性のみ。
-    // ----------------------------------------------------------
     expect(events.map(e => e.kind)).toEqual([
       'forecast',
       'forecast',
@@ -813,9 +797,7 @@ describe('jma-xml telegram classification', () => {
     expect(events[0]?.kind).toBe('quake-advisory');
     expect(events[0]?.severity).toBe('high');
     expect(events[0]?.region).toBe('北海道・三陸沖');
-    // ------------------
-    // 電文種別名は地域にしない。
-    // ------------------
+    // 💡 電文種別名は地域にしない。
     expect(events[1]?.kind).toBe('quake');
     expect(events[1]?.region).toBeNull();
   });

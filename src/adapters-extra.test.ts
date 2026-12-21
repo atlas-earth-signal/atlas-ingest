@@ -5,9 +5,7 @@ import {SourceFormatError} from './adapter.ts';
 import {hkoAdapter, nowphasAdapter} from './adapters-extra.ts';
 
 /*
- * ------------------
- * NOWPHAS の fixture
- * ------------------
+ * 🧪 NOWPHAS の fixture
  */
 
 function nowphasBundle(): string {
@@ -24,9 +22,7 @@ function nowphasBundle(): string {
         '<namimuki></namimuki></mapdata>',
     );
   }
-  // ------------------
-  // 101: 正常、102: 偶数時の推定値、103: 欠測センチネル。
-  // ------------------
+  // 💡 101: 正常、102: 偶数時の推定値、103: 欠測センチネル。
   rows[0] =
     '<mapdata code="101"><yugiha>1.25</yugiha>' +
     '<shiyuki>7.5</shiyuki><namimuki>NE</namimuki></mapdata>';
@@ -36,9 +32,7 @@ function nowphasBundle(): string {
   rows[2] =
     '<mapdata code="103"><yugiha>99999</yugiha>' +
     '<shiyuki>99999</shiyuki><namimuki></namimuki></mapdata>';
-  // ------------------
-  // GPS ブイ区分（800-899）は GPS フレーム時刻を使う。
-  // ------------------
+  // 🕐 GPS ブイ区分（800-899）は GPS フレーム時刻を使う。
   points.push(
     '<point code="801" name="GPS地点" lat="34.0" lon="138.0" ' +
       'kansokumode="0" except2hr="0" gFlg="100"/>',
@@ -73,15 +67,11 @@ describe('nowphas adapter', () => {
       waveDirectionJa: '北東',
       estimated: false,
     });
-    // ------------------
-    // 偶数時観測局: フレーム時刻と長めの期限切れバックストップ。
-    // ------------------
+    // 🕐 偶数時観測局: フレーム時刻と長めの期限切れバックストップ。
     expect(events[1]?.occurredAt).toBe('2026-12-12T18:00:00+09:00');
     expect(events[1]?.metadata?.estimated).toBe(true);
     expect(events[1]?.expiresAt).toBe('2026-12-12T11:30:00.000Z');
-    // ------------------
-    // GPS ブイのフレーム時刻。
-    // ------------------
+    // 🕐 GPS ブイのフレーム時刻。
     expect(events[2]?.occurredAt).toBe('2026-12-12T19:20:00+09:00');
     expect(events[2]?.metadata?.waveDirectionJa).toBe('南南西');
   });

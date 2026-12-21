@@ -22,9 +22,7 @@ import {
 } from './adapters-tile.ts';
 
 /*
- * ------------------
- * fixture 用の最小 PNG エンコーダ
- * ------------------
+ * 🧪 fixture 用の最小 PNG エンコーダ
  */
 
 const CRC_TABLE = (() => {
@@ -85,9 +83,7 @@ function png(
 }
 
 /**
- * ------------------
- * 256x256 のパレットタイル。`pixels` はパレットインデックス -> 先頭ピクセル数の対応。
- * ------------------
+ * 🗺️ 256x256 のパレットタイル。`pixels` はパレットインデックス -> 先頭ピクセル数の対応。
  */
 function paletteTile(
   palette: [number, number, number][],
@@ -104,9 +100,7 @@ function paletteTile(
     for (let i = 0; i < count; i++) flat.push(Number(index));
   }
   for (let y = 0; y < 256; y++) {
-    // ------------------
-    // フィルタ: なし
-    // ------------------
+    // 💡 フィルタ: なし
     rows[y * 257] = 0;
     for (let x = 0; x < 256; x++) {
       rows[y * 257 + 1 + x] = flat[y * 256 + x] ?? fillIndex;
@@ -144,9 +138,7 @@ function ctxWith(fetchFn: typeof fetch): FetchContext {
 describe('tile geometry / frame selection', () => {
   test('245 zoom-8 tiles; centre of a known tile is in Japan', () => {
     expect(tileCoords().length).toBe(245);
-    // ------------------
-    // 東京付近
-    // ------------------
+    // 💡 東京付近
     const {latitude, longitude} = tileCenterLatLon(227, 100);
     expect(latitude).toBeGreaterThan(35);
     expect(latitude).toBeLessThan(36.5);
@@ -225,9 +217,7 @@ describe('pngMaxLevel', () => {
     );
   });
   test('RGBA tile and Sub/Up filters decode', () => {
-    // ------------------
-    // RGBA、フィルタ0の行、レベル2のピクセルが1つ。
-    // ------------------
+    // 💡 RGBA、フィルタ0の行、レベル2のピクセルが1つ。
     const rows = new Uint8Array(256 * (1 + 256 * 4));
     rows[1 + 0] = 255;
     rows[1 + 1] = 170;
@@ -236,15 +226,11 @@ describe('pngMaxLevel', () => {
     expect(
       pngMaxLevel(png(256, 256, 8, 6, [], rows), LIGHTNING_COLOR_LEVELS),
     ).toBe(2);
-    // ------------------------------------------------------------------
-    // 1行目にフィルタ1（Sub）、以降にフィルタ2（Up）を使うパレット。
+    // 💡 1行目にフィルタ1（Sub）、以降にフィルタ2（Up）を使うパレット。
     // 復元後は1行目が全てインデックス1で、残りも同一。
-    // ------------------------------------------------------------------
     const sub = new Uint8Array(256 * 257);
     sub[0] = 1;
-    // ------------------
-    // 先頭ピクセルはインデックス1、残りの差分は0 -> 全てインデックス1
-    // ------------------
+    // 💡 先頭ピクセルはインデックス1、残りの差分は0 -> 全てインデックス1
     sub[1] = 1;
     for (let y = 1; y < 256; y++) sub[y * 257] = 2;
     const tile = png(
@@ -304,9 +290,7 @@ describe('jma-nowcast / jma-risk adapters', () => {
     expect(e?.severity).toBe('medium');
     expect(e?.externalId).toBe('nowc-thns-20261212044000-227-103');
     expect(e?.occurredAt).toBe('2026-12-12T04:40:00.000Z');
-    // ------------------
-    // fetch + 10分
-    // ------------------
+    // 💡 fetch + 10分
     expect(e?.expiresAt).toBe('2026-12-12T05:02:00.000Z');
     expect(e?.metadata).toEqual({
       level: 3,
@@ -331,10 +315,8 @@ describe('jma-nowcast / jma-risk adapters', () => {
       ['flood', 'キキクル 浸水害 注意', 'low'],
       ['flood', 'キキクル 洪水害 災害切迫', 'critical'],
     ]);
-    // ---------------------------------------------------------
-    // 加えて都道府県別の hazard-risk active set（安定した同一性、
+    // 💡 加えて都道府県別の hazard-risk active set（安定した同一性、
     // 要素間の最大レベル、expiresAt のバックストップ）。
-    // ---------------------------------------------------------
     const hazard = events.filter(e => e.kind === 'hazard-risk');
     expect(hazard.length).toBeGreaterThanOrEqual(1);
     for (const h of hazard) {
@@ -436,9 +418,7 @@ describe('jma-nowcast / jma-risk adapters', () => {
 });
 
 /*
- * ------------------
- * dmdss
- * ------------------
+ * 💡 dmdss
  */
 
 const VXSE_XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -501,14 +481,10 @@ describe('dmdss message conversion', () => {
     expect(e?.latitude).toBe(35.5);
     expect(e?.longitude).toBe(140.5);
     expect(e?.occurredAt).toBe('2026-12-12T04:00:00.000Z');
-    // ------------------
-    // EventIDで系列を束ねる（段階ごとに別行を作らない）。
-    // ------------------
+    // 💡 EventIDで系列を束ねる（段階ごとに別行を作らない）。
     expect(e?.externalId).toBe('dmdss-quake-20261212130000');
     expect(e?.metadata?.maxIntensity).toBe('5強');
-    // ------------------
-    // 震度点・最大震度・津波区分・段階が正本形で構造化される。
-    // ------------------
+    // 🌋 震度点・最大震度・津波区分・段階が正本形で構造化される。
     expect(e?.metadata?.maxScale).toBe(50);
     expect(e?.metadata?.tsunamiStatus).toBe('none');
     expect(e?.metadata?.issueType).toBe('DetailScale');
@@ -522,11 +498,9 @@ describe('dmdss message conversion', () => {
     expect(e?.metadata?.sourceUpdatedAt).toBe('2026-12-12T13:01:00+09:00');
   });
   test('hypocentre update joins the quake series with headline coords', () => {
-    // ------------------
-    // 震源要素更新（VXSE61）は本報と同じEventID系列として
+    // 🌋 震源要素更新（VXSE61）は本報と同じEventID系列として
     // 更新し、座標要素が無くても見出しの震源表記から補う。
     // 別行になると震度・津波区分の無い空カードが並行する。
-    // ------------------
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://xml.kishou.go.jp/jmaxml1/">
   <Control><Title>顕著な地震の震源要素更新のお知らせ</Title></Control>
@@ -567,11 +541,10 @@ describe('dmdss message conversion', () => {
     expect(e?.metadata?.tsunamiStatus).toBe('non-effective');
   });
   test('municipal station asterisk is normalized out of addr', () => {
-    /* ------------------
-       自治体震度計の観測点名末尾「＊」（半角*含む）は、p2p経路・
+    /* 🌋 自治体震度計の観測点名末尾「＊」（半角*含む）は、p2p経路・
        観測点マスタの＊無し表記に合わせてaddrから除く。自治体
        震度計であることはisMunicipalに残し、＊無しの点は従来形。
-       ------------------ */
+     */
     const xml = VXSE_XML.replace(
       '<IntensityStation><Name>旭市南堀之内</Name><Int>5+</Int></IntensityStation>',
       '<IntensityStation><Name>京丹波町本庄＊</Name><Int>5+</Int></IntensityStation>' +
@@ -634,12 +607,11 @@ describe('dmdss message conversion', () => {
     );
   });
   test('EEW VXSE44/45 pair shares one series; forecast areas extracted', () => {
-    /* ------------------
-       2026-12-14 岩手県沿岸北部EEWの再現。dmdata headには
+    /* 🌋 2026-12-14 岩手県沿岸北部EEWの再現。dmdata headには
        eventId/serialが無く、系列同一性・報番号・予想震度分布は
        XML Head/Body側にある。VXSE44とVXSE45は同じEventIDの
        同一報で、別系列にしてはならない。
-       ------------------ */
+     */
     const eewXml = (title: string, serial: number, final: boolean) =>
       `<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://xml.kishou.go.jp/jmaxml1/">
@@ -731,11 +703,10 @@ describe('dmdss message conversion', () => {
     ]);
   });
   test('VXSE51 scale prompt uses TargetDateTime as origin time', () => {
-    /* ------------------
-       震度速報はOriginTimeを持たない。発生時刻はTargetDateTimeで、
+    /* 🌋 震度速報はOriginTimeを持たない。発生時刻はTargetDateTimeで、
        発表時刻（ReportDateTime/head.time）に落とすとp2pの発生時刻
        とずれて同一地震と照合できない。
-       ------------------ */
+     */
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://xml.kishou.go.jp/jmaxml1/">
   <Control><Title>震度速報</Title></Control>
@@ -806,11 +777,10 @@ describe('dmdss message conversion', () => {
     expect(parseDmdssMessage(JSON.stringify({type: 'data'}))).toEqual([]);
   });
   test('volcano / weather / scheduled classifications map to kinds', () => {
-    /* ------------------
-       全区分購読時の種別判定。電文コードを正とし、地域・官署・
+    /* 🌦️ 全区分購読時の種別判定。電文コードを正とし、地域・官署・
        コードを経路横断照合用に保持する。集合型（警報・予報）は
        系列externalIdで再発行を同じ行へ束ねる。
-       ------------------ */
+     */
     const telegram = (
       classification: string,
       code: string,
@@ -870,9 +840,7 @@ describe('dmdss message conversion', () => {
     expect(warning?.region).toBe('石川県');
     expect(warning?.severity).toBe('medium');
     expect(warning?.externalId).toBe('dmdss-VPWW53-金沢地方気象台-石川県');
-    // ------------------
-    // 対象時刻（未来）ではなく発表時刻が発生時刻になる。
-    // ------------------
+    // 🕐 対象時刻（未来）ではなく発表時刻が発生時刻になる。
     expect(warning?.occurredAt).toBe('2026-12-13T18:00:30.000Z');
     const allClear = telegram(
       'telegram.weather',
@@ -944,10 +912,9 @@ describe('dmdss message conversion', () => {
     ).toBe('quake-advisory');
   });
   test('unknown telegrams are dropped, never delivered as EEW', () => {
-    /* ------------------
-       従来のEEWフォールバック回帰防止。判定できない電文と、
+    /* 🧪 従来のEEWフォールバック回帰防止。判定できない電文と、
        集約版と重複する変種コード（VPWW54-61等）は落とす。
-       ------------------ */
+     */
     const unknown = parseDmdssMessage(
       JSON.stringify({
         type: 'data',
@@ -979,10 +946,9 @@ describe('dmdss message conversion', () => {
     expect(duplicateVariant).toEqual([]);
   });
   test('eew.warning copy shares the eew.forecast series row', () => {
-    /* ------------------
-       eew.warning は eew.forecast の部分集合で同一VXSE43が重複
+    /* 💡 eew.warning は eew.forecast の部分集合で同一VXSE43が重複
        到着する。系列externalIdが同じため別行・別投稿にならない。
-       ------------------ */
+     */
     const xml =
       '<Report><Head><Title>緊急地震速報（警報）</Title>' +
       '<ReportDateTime>2026-12-14T03:00:10+09:00</ReportDateTime>' +
@@ -1012,17 +978,13 @@ describe('dmdss message conversion', () => {
 
 describe('dmdss socket creation', () => {
   test('classifications default / override parsing', () => {
-    // ------------------
-    // 既定は地震・津波＋EEW予報・警報（未契約区分で全体403にしない）。
-    // ------------------
+    // 🌋 既定は地震・津波＋EEW予報・警報（未契約区分で全体403にしない）。
     expect(parseDmdssClassifications(null)).toEqual([
       'telegram.earthquake',
       'eew.forecast',
       'eew.warning',
     ]);
-    // ------------------
-    // 契約済みなら全6区分をenvで指定できる。
-    // ------------------
+    // 💡 契約済みなら全6区分をenvで指定できる。
     expect(
       parseDmdssClassifications(
         'eew.forecast,eew.warning,telegram.earthquake,telegram.volcano,' +

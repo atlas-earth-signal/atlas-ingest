@@ -11,12 +11,10 @@ import {
 } from './adapters.ts';
 
 /**
- * ------------------------------------------------------------------
- * 正規化時点での海外ソースのローカライズ。fixture には 2026-12-12 に
+ * 🧪 正規化時点での海外ソースのローカライズ。fixture には 2026-12-12 に
  * 実フィード（USGS、EMSC、BMKG、PTWC）から取得した実際のタイトル・
  * 地名と、文書化された CWA 報告形式を使う。不明な固有名詞は原文の
  * まま残し、原文を metadata に保持しなければならない。
- * ------------------------------------------------------------------
  */
 
 describe('usgs localization', () => {
@@ -68,9 +66,7 @@ describe('usgs localization', () => {
       place: '247 km SSW of Cilacap, Indonesia',
     });
     expect(a?.metadata?.untranslatedTerms).toEqual([]);
-    // ------------------
-    // 不明な都市名は原文のまま、国名は翻訳し、用語を報告する。
-    // ------------------
+    // 💡 不明な都市名は原文のまま、国名は翻訳し、用語を報告する。
     expect(b?.title).toBe('M5.0 Tomioka（日本）の東104km');
     expect(b?.metadata?.untranslatedTerms).toEqual(['Tomioka']);
     expect(c?.title).toBe('M5.1 アダク（アラスカ）の西238km');
@@ -233,10 +229,8 @@ describe('cwa localization', () => {
 });
 
 describe('ptwc localization', () => {
-  // ------------------------------------------------------------------
-  // 2026-12-12 に取得した実フィードの形（カテゴリはフィードタイトル、
+  // 🕐 2026-12-12 に取得した実フィードの形（カテゴリはフィードタイトル、
   // 地名はエントリタイトル、UTC 発行時刻とマイル表記の XHTML summary）。
-  // ------------------------------------------------------------------
   const feed = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:geo="http://www.w3.org/2003/01/geo/wgs84_pos#">
 <id>urn:uuid:5fac</id><title>Tsunami Information Statement Number 1</title>

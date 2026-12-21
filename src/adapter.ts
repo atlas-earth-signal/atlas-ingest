@@ -2,26 +2,20 @@ import type {EventInput} from '@atlas-earth-signal/earth-signal-core';
 import {jstIsoOrNull} from './shared.ts';
 
 /**
- * ------------------
- * アダプタ取得時の文脈。時刻と認証情報は呼び出し側が注入する。
- * ------------------
+ * 🔐 アダプタ取得時の文脈。時刻と認証情報は呼び出し側が注入する。
  */
 export interface FetchContext {
   fetchFn: typeof fetch;
   now: Date;
   /**
-   * ------------------
-   * 環境変数形式キーによるソース認証情報（例: ATLAS_CWA_API_KEY）。
-   * ------------------
+   * 🔐 環境変数形式キーによるソース認証情報（例: ATLAS_CWA_API_KEY）。
    */
   credentials: Record<string, string | null>;
   userAgent: string;
 }
 
 /**
- * ------------------
- * 取得した生ペイロード。本文と Content-Type をそのまま保持する。
- * ------------------
+ * 📥 取得した生ペイロード。本文と Content-Type をそのまま保持する。
  */
 export interface RawPayload {
   body: string;
@@ -29,8 +23,7 @@ export interface RawPayload {
 }
 
 /**
- * -----------------------------------------------------------------
- * active-set ポーリングで実際に読めた範囲。終了判定に使う
+ * 🕐 active-set ポーリングで実際に読めた範囲。終了判定に使う
  * （sources.ts の activeSet と Store.closeMissingActiveSetEvents 参照）。
  * - scopes: 今回正常に読めたスコープキー。イベントは自身のものを
  *   metadata.scopeKey に持つ。null はソース全体が単一スコープを
@@ -42,25 +35,22 @@ export interface RawPayload {
  * parseActiveSet が coverage=null を返すのは「今回のポーリングでは
  * 不在を判定できない」（例: オフシーズンのデータなし）という意味で、
  * 全て問題なしを意味することは決してない。
- * -----------------------------------------------------------------
  */
 export interface ActiveSetCoverage {
   scopes: string[] | null;
   complete: boolean;
   truncated?: boolean;
-  /* -------------------------------------------------------------
-     部分失敗の記録。複数事業者・複数系統を束ねるソースで、一部が
+  /* 🚨 部分失敗の記録。複数事業者・複数系統を束ねるソースで、一部が
      読めなくても他が正常に流れた場合に、読めなかった範囲を
      「不明」として残す。scheduler はこれをソース状態の lastError
      に記録し、運用ステータスで問題として表面化させる。読めた
      スコープの終了判定は通常どおり行う。
-     ------------------------------------------------------------- */
+   */
   partialErrors?: string[];
 }
 
 /**
- * ------------------------------------------------------------------
- * 外部ソース1つにつきアダプタ1つ。
+ * 🧪 外部ソース1つにつきアダプタ1つ。
  * fetch() は生ペイロードを取得し、parse() はイベントへ正規化する。
  * parse() は純粋で、fixture でテスト可能でなければならない。
  * active-set ソースはさらに parseActiveSet() を実装し、同じ
@@ -68,7 +58,6 @@ export interface ActiveSetCoverage {
  * それを優先し、その場合に限り不在イベントを閉じてよい。
  * parse() は通常のイベント一覧のまま（再処理・fixture 用）で、
  * それ自体が終了判定を引き起こしてはならない。
- * ------------------------------------------------------------------
  */
 export interface SourceAdapter {
   id: string;
@@ -84,9 +73,7 @@ export interface SourceAdapter {
 }
 
 /**
- * ------------------
- * 運用分類用のエラーコード。表示文ではなく機械可読な値である。
- * ------------------
+ * 🚨 運用分類用のエラーコード。表示文ではなく機械可読な値である。
  */
 export type ErrorClass =
   | 'SOURCE_ERROR'
@@ -97,9 +84,7 @@ export type ErrorClass =
   | 'ATLAS_INTERNAL';
 
 /**
- * ------------------
- * 提供元の形式を認識できない失敗。FORMAT_ERROR に分類される。
- * ------------------
+ * 🚨 提供元の形式を認識できない失敗。FORMAT_ERROR に分類される。
  */
 export class SourceFormatError extends Error {
   constructor(message: string) {
@@ -109,9 +94,7 @@ export class SourceFormatError extends Error {
 }
 
 /**
- * ------------------
- * HTTP ステータスを持つ取得エラー（Retry-After を含む）。
- * ------------------
+ * 🔌 HTTP ステータスを持つ取得エラー（Retry-After を含む）。
  */
 export class SourceHttpError extends Error {
   status: number;
@@ -128,12 +111,10 @@ export class SourceHttpError extends Error {
 }
 
 /**
- * ------------------------------------------------------------------
- * エラーを運用分類へ写す。タイムアウト（AbortSignal.timeout の
+ * 🚨 エラーを運用分類へ写す。タイムアウト（AbortSignal.timeout の
  * TimeoutError / AbortError）はネットワーク障害であり、内部エラー
  * ではない。内部エラー扱いだと失敗回数が進まず、サーキット
  * ブレーカーが永遠に開かない。
- * ------------------------------------------------------------------
  */
 export function classifyError(err: unknown): ErrorClass {
   if (err instanceof SourceFormatError) return 'FORMAT_ERROR';
@@ -146,31 +127,23 @@ export function classifyError(err: unknown): ErrorClass {
     if (status === 429) return 'SOURCE_RATE_LIMIT';
     if (status >= 400 && status < 600) return 'SOURCE_ERROR';
   }
-  // ------------------
-  // fetch の失敗
-  // ------------------
+  // 🚨 fetch の失敗
   if (err instanceof TypeError) return 'NETWORK_ERROR';
   return 'ATLAS_INTERNAL';
 }
 
 /*
- * ------------------
- * 安全な外部取得（サイズ上限・リダイレクト検証）
- * ------------------
+ * ✅ 安全な外部取得（サイズ上限・リダイレクト検証）
  */
 
 /**
- * ------------------
- * テキスト取得の既定上限。巨大応答でメモリを枯らさない。
- * ------------------
+ * ⚙️ テキスト取得の既定上限。巨大応答でメモリを枯らさない。
  */
 export const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 
 /**
- * ------------------
- * 安全な外部取得の任意指定。未指定時は既定の上限と方法を使う。
- * ------------------
+ * ⚙️ 安全な外部取得の任意指定。未指定時は既定の上限と方法を使う。
  */
 export interface FetchOptions {
   timeoutMs?: number;
@@ -180,14 +153,12 @@ export interface FetchOptions {
 }
 
 /**
- * ------------------------------------------------------------------
- * 取得先 URL の検証。http/https のみ、資格情報埋め込みなし、
+ * 💬 取得先 URL の検証。http/https のみ、資格情報埋め込みなし、
  * ループバック・プライベート・リンクローカル等の非公開宛先は拒否
  * する。外部データ由来の URL（詳細ページ、PDF、リダイレクト先）が
  * 内部ネットワークへ到達する SSRF を防ぐ。DNS 再解決による
  * すり替えまでは fetch の性質上防げないため、宛先は固定ホストの
  * アダプタ側検証と併用する。
- * ------------------------------------------------------------------
  */
 export function assertPublicHttpUrl(raw: string): URL {
   let url: URL;
@@ -230,9 +201,7 @@ export function assertPublicHttpUrl(raw: string): URL {
 }
 
 /**
- * ------------------
- * IP リテラルが非公開レンジかどうか。
- * ------------------
+ * 💡 IP リテラルが非公開レンジかどうか。
  */
 function isPrivateIpLiteral(host: string): boolean {
   const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
@@ -271,9 +240,7 @@ function isPrivateIpLiteral(host: string): boolean {
 }
 
 /**
- * ------------------
- * Retry-After ヘッダ（秒数または HTTP 日付）を秒へ写す。
- * ------------------
+ * 🔌 Retry-After ヘッダ（秒数または HTTP 日付）を秒へ写す。
  */
 function retryAfterSec(res: Response, now: Date): number | null {
   const raw = res.headers.get('retry-after');
@@ -288,9 +255,7 @@ function retryAfterSec(res: Response, now: Date): number | null {
 }
 
 /**
- * ------------------
- * 応答本文を上限付きで読み切る。超過は形式エラー。
- * ------------------
+ * 🚨 応答本文を上限付きで読み切る。超過は形式エラー。
  */
 async function readBodyCapped(
   res: Response,
@@ -347,13 +312,11 @@ interface FetchedBytes {
 }
 
 /**
- * ------------------------------------------------------------------
- * リダイレクトを手動で辿る取得。移動先ごとに公開 URL 検証を行い、
+ * 🔐 リダイレクトを手動で辿る取得。移動先ごとに公開 URL 検証を行い、
  * オリジンが変わる場合は Authorization / Cookie を落とす（認証
  * 情報の漏出防止）。タイムアウトはリダイレクトと本文読み取りを
  * 通した全体に掛かる。404 等の扱いを呼び出し側に残すため、
  * ok でない応答も本文を読まずに返せるよう status を含める。
- * ------------------------------------------------------------------
  */
 export async function fetchBytesWithPolicy(
   ctx: FetchContext,
@@ -431,9 +394,7 @@ export async function fetchBytesWithPolicy(
 }
 
 /**
- * ------------------
- * テキスト取得（上限・リダイレクト検証・Retry-After 付き）。
- * ------------------
+ * ✅ テキスト取得（上限・リダイレクト検証・Retry-After 付き）。
  */
 export async function fetchText(
   ctx: FetchContext,
@@ -450,9 +411,7 @@ export async function fetchText(
 }
 
 /**
- * ------------------
- * バイナリ取得（タイル PNG・PDF 用）。
- * ------------------
+ * 🗺️ バイナリ取得（タイル PNG・PDF 用）。
  */
 export async function fetchBytes(
   ctx: FetchContext,
@@ -465,16 +424,12 @@ export async function fetchBytes(
 }
 
 /*
- * ------------------
- * 外部値の絞り込み
- * ------------------
+ * 💡 外部値の絞り込み
  */
 
 /**
- * ------------------------------------------------------------------
- * 数値への絞り込み。文字列は十進表記（末尾 km 付き可）のみ受け付け、
+ * 💡 数値への絞り込み。文字列は十進表記（末尾 km 付き可）のみ受け付け、
  * "0x10" や "12abc" のような曖昧な表記は数値にしない。
- * ------------------------------------------------------------------
  */
 export function num(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
@@ -491,9 +446,7 @@ export function num(v: unknown): number | null {
 }
 
 /**
- * ------------------
- * 空でない文字列だけを通し、前後の空白を落とす。
- * ------------------
+ * 💡 空でない文字列だけを通し、前後の空白を落とす。
  */
 export function str(v: unknown): string | null {
   if (typeof v !== 'string') return null;
@@ -501,20 +454,17 @@ export function str(v: unknown): string | null {
   return t === '' ? null : t;
 }
 
-/* ------------------
-   UTC 正規形。ミリ秒が0のときは付けない（既存の Z 表記行と
+/* 💡 UTC 正規形。ミリ秒が0のときは付けない（既存の Z 表記行と
    同じ形にし、公開DTOの見た目を変えない）。
-   ------------------ */
+ */
 function canonicalIso(ms: number): string {
   return new Date(ms).toISOString().replace(/\.000Z$/, 'Z');
 }
 
 /**
- * ------------------------------------------------------------------
- * epoch（秒またはミリ秒）・日時文字列を ISO 8601 へ写す。
+ * 🕐 epoch（秒またはミリ秒）・日時文字列を ISO 8601 へ写す。
  * 解釈できない文字列や異常な年代はそのまま通さず null にする
  * （不正な occurredAt が保存・比較を壊すのを防ぐ）。
- * ------------------------------------------------------------------
  */
 export function epochToIso(v: unknown): string | null {
   const n = num(v);
@@ -524,11 +474,9 @@ export function epochToIso(v: unknown): string | null {
     const ms = Date.parse(s);
     if (Number.isNaN(ms)) return null;
     const year = new Date(ms).getUTCFullYear();
-    // ------------------
-    // 表記（+09:00 / Z / 小数秒の桁）が経路ごとに違うと、
+    // 🕐 表記（+09:00 / Z / 小数秒の桁）が経路ごとに違うと、
     // 保存後の文字列比較・並び順が実時刻と食い違う。
     // UTC の正規形へ寄せてから返す。
-    // ------------------
     return year >= 1900 && year <= 2100 ? canonicalIso(ms) : null;
   }
   const ms = Math.abs(n) > 10_000_000_000 ? n : n * 1000;
@@ -539,8 +487,7 @@ export function epochToIso(v: unknown): string | null {
 }
 
 /**
- * ----------------------------------------------------------------
- * オフセットなしの JST タイムスタンプ（P2P/Wolfx の
+ * 🕐 オフセットなしの JST タイムスタンプ（P2P/Wolfx の
  * "2026/12/12 00:37:24.699" や "2026-12-12 10:00:00"）を、UTC の
  * ISO 8601 正規形へ正規化する。そのまま保存すると利用側に UTC と
  * 解釈され、イベントが9時間未来へずれる。+09:00 付きのまま保存
@@ -549,7 +496,6 @@ export function epochToIso(v: unknown): string | null {
  * オフセット付き入力も含めて全て UTC 正規形へ寄せる。
  * 実在しない日付・解釈できない値は null にする
  * （不正な時刻を保存しない）。
- * ----------------------------------------------------------------
  */
 export function normalizeJstTimestamp(
   raw: string | null | undefined,
@@ -572,9 +518,7 @@ export function normalizeJstTimestamp(
     const base = jstIsoOrNull(+dateOnly[1]!, +dateOnly[2]!, +dateOnly[3]!);
     return base ? canonicalIso(Date.parse(base)) : null;
   }
-  // ------------------
-  // オフセット付きでも実在しない日付は通さない。
-  // ------------------
+  // 💡 オフセット付きでも実在しない日付は通さない。
   const datePart = t.match(
     /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/,
   );
@@ -598,9 +542,7 @@ export function normalizeJstTimestamp(
 }
 
 /**
- * ------------------
- * JSON 解析（巨大入力と構文異常を形式エラーにする）。
- * ------------------
+ * 🚨 JSON 解析（巨大入力と構文異常を形式エラーにする）。
  */
 export function parseJson(raw: string): unknown {
   if (raw.length > 64 * 1024 * 1024) {

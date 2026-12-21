@@ -42,17 +42,13 @@ import {
 import type {Obj} from './shared.ts';
 
 /**
- * ------------------------------------------------------------------
- * 地震・津波系アダプタ（P2P、Wolfx、GDACS、USGS、EMSC、BMKG、
+ * 🌋 地震・津波系アダプタ（P2P、Wolfx、GDACS、USGS、EMSC、BMKG、
  * CWA、PTWC）。海外ソースは正規化時点で日本語化し、原文は
  * metadata に保持する。
- * ------------------------------------------------------------------
  */
 
 /*
- * ------------------
- * P2P地震情報
- * ------------------
+ * 🌋 P2P地震情報
  */
 const P2P_KIND: Record<number, Kind> = {
   551: 'quake',
@@ -70,12 +66,10 @@ const P2P_TITLE: Record<number, string> = {
 };
 
 /**
- * ------------------------------------------------------------------
- * P2Pの震度コード（10..70）と国内津波区分。pointsは観測点ごとの
+ * 🌋 P2Pの震度コード（10..70）と国内津波区分。pointsは観測点ごとの
  * 震度（addrは市区町村名、isArea=trueの場合は気象庁の震度観測
  * 地域名）であり、震度分布図とembedの各地震度表示の正本になる。
  * 捏造を避けるため、未知コードは落として保持しない。
- * ------------------------------------------------------------------
  */
 const P2P_SCALE_LABEL: Record<number, string> = {
   10: '1',
@@ -97,9 +91,7 @@ const P2P_TSUNAMI_STATUS: Record<string, string> = {
   Warning: 'warning',
 };
 /**
- * ------------------
- * P2P地震情報の津波状態コードに対する日本語表示。公式用語を保つ。
- * ------------------
+ * 🌋 P2P地震情報の津波状態コードに対する日本語表示。公式用語を保つ。
  */
 export const P2P_TSUNAMI_LABEL_JA: Readonly<Record<string, string>> =
   Object.freeze({
@@ -137,23 +129,17 @@ function p2pIntensityPoints(it: Obj): {
 }
 
 /**
- * ------------------
- * P2P地震情報（気象庁再配信）のアダプタ。地震・津波・感知情報を扱う。
- * ------------------
+ * 🌋 P2P地震情報（気象庁再配信）のアダプタ。地震・津波・感知情報を扱う。
  */
 export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'p2p',
   pollIntervalSec: 30,
   requiresCredential: false,
   async fetch(ctx) {
-    // ------------------
-    // P2P API は1要求につきコード1件のみ受け付ける。各々取得して統合する。
+    // 🌋 P2P API は1要求につきコード1件のみ受け付ける。各々取得して統合する。
     // 地震（551）は深掘り時に100件まで取り、過去分を補完する。
-    // ------------------
     const deep = shouldDeepFetch('p2p', ctx.now);
-    // ------------------
-    // 4コードを並行取得する。1件の失敗で全体を落とし、部分集合を現在集合と誤読しない。
-    // ------------------
+    // 🚨 4コードを並行取得する。1件の失敗で全体を落とし、部分集合を現在集合と誤読しない。
     const batches = await mapLimit([551, 552, 556, 9611], 4, async code => {
       const limit = code === 551 && deep ? 100 : 5;
       const {body} = await fetchText(
@@ -182,19 +168,16 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
     return parsed.slice(0, 500).flatMap(rawItem => {
       const it = obj(rawItem);
       const code = num(it.code);
-      // ------------------
-      // 未知コードを地震として捏造しない。
-      // ------------------
+      // 🌋 未知コードを地震として捏造しない。
       if (code === null || !(code in P2P_KIND)) return [];
       const eq = obj(it.earthquake);
       const hypo = obj(eq.hypocenter);
       const region = str(hypo.name);
-      /* ------------------
-         p2pの-1は「不明」のセンチネル（震度速報段階の
+      /* ⚠️ p2pの-1は「不明」のセンチネル（震度速報段階の
          magnitude/depth/maxScale）。実値として保存すると
          インシデント照合のマグニチュード帯や表示が壊れるため
          nullへ倒す。
-         ------------------ */
+       */
       const magnitudeRaw = num(hypo.magnitude);
       const magnitude =
         magnitudeRaw !== null && magnitudeRaw <= -1
@@ -247,9 +230,7 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
             depthRaw !== null && depthRaw < 0 ? null : depthOrNull(depthRaw),
           latitude: latitudeOrNull(num(hypo.latitude)),
           longitude: longitudeOrNull(num(hypo.longitude)),
-          // ------------------
-          // 発生時刻はearthquake.time（it.timeは発表時刻）。
-          // ------------------
+          // 🕐 発生時刻はearthquake.time（it.timeは発表時刻）。
           occurredAt: normalizeJstTimestamp(
             str(eq.time) ?? str(eq.originTime) ?? str(it.time),
           ),
@@ -257,15 +238,11 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
             code,
             maxScale:
               maxScaleRaw !== null && maxScaleRaw > 0 ? maxScaleRaw : null,
-            // ------------------
-            // 観測点別震度と津波区分（分布図・embed・公開DTO用）。
-            // ------------------
+            // 🌋 観測点別震度と津波区分（分布図・embed・公開DTO用）。
             ...(intensityPoints.length ? {intensityPoints} : {}),
             ...(tsunamiStatus ? {tsunamiStatus} : {}),
-            // --------------------------------------------------------
-            // JMA 中継段階（ScalePrompt/Destination/DetailScale/…）は
+            // 🌋 JMA 中継段階（ScalePrompt/Destination/DetailScale/…）は
             // 全て暫定値。EEW は最終フラグを持つことがある。
-            // --------------------------------------------------------
             issueType: str(issue.type),
             reviewStatus:
               kind === 'userquake'
@@ -284,9 +261,7 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /*
- * ------------------
- * Wolfx EEW（HTTP。WS はパーサを共有）
- * ------------------
+ * 🌋 Wolfx EEW（HTTP。WS はパーサを共有）
  */
 export function parseWolfx(raw: string, sourceId: string): EventInput[] {
   const it = obj(parseJson(raw));
@@ -294,10 +269,8 @@ export function parseWolfx(raw: string, sourceId: string): EventInput[] {
   const rawRegion = str(it.Hypocenter);
   const rawTitle = str(it.Title);
   const magnitude = magnitudeOrNull(num(it.Magunitude) ?? num(it.Magnitude));
-  // ------------------------------------------------------------------
-  // JMA 中継。Title/Hypocenter は既に日本語。非日本語版が来た場合
+  // 💡 JMA 中継。Title/Hypocenter は既に日本語。非日本語版が来た場合
   // のみローカライズし、原文は metadata に保持する。
-  // ------------------------------------------------------------------
   const regionLoc = rawRegion ? localizePlaceName(rawRegion) : null;
   const titleLoc = rawTitle ? localizeQuakeTitle(rawTitle) : null;
   const region = regionLoc?.text ?? null;
@@ -305,14 +278,13 @@ export function parseWolfx(raw: string, sourceId: string): EventInput[] {
   const maxIntensity =
     str(it.MaxIntensity) ??
     (typeof it.MaxIntensity === 'number' ? String(it.MaxIntensity) : null);
-  /* ------------------
-     WarnAreaは細分区域ごとの予想震度（Shindo1=上限、Shindo2=下限
+  /* 🌋 WarnAreaは細分区域ごとの予想震度（Shindo1=上限、Shindo2=下限
      または不明）と到達予想時刻（Time）、警報/予報の別（Type）を
      持つ。従来はChiiki名だけを残し震度を捨てていたため、wolfx
      経路では予想震度分布を描けなかった。警報対象区域のみが載る
      ため、予報級（警報基準未満）では空になる点は変わらない
      （分布の正本はdmdss電文のForecast側）。
-     ------------------ */
+   */
   const scaleCodeOf = (v: unknown): number | null => {
     const label = str(v) ?? (typeof v === 'number' ? String(v) : null);
     if (!label) return null;
@@ -359,12 +331,11 @@ export function parseWolfx(raw: string, sourceId: string): EventInput[] {
     if ((str(area.Type) ?? '').includes('警報')) warnTypeSeen = true;
     const upper = scaleCodeOf(area.Shindo1);
     const lower = scaleCodeOf(area.Shindo2);
-    /* ------------------
-       Shindo1が上限・Shindo2が下限で、下限は「不明」がありうる。
+    /* 🌋 Shindo1が上限・Shindo2が下限で、下限は「不明」がありうる。
        下限不明の区域を上限値の「程度以上」（scaleTo=99）として
        出すと予想を過大に伝えるため、震度分布には載せない
        （警報対象地域としては warnAreas に残る）。
-       ------------------ */
+     */
     if (lower !== null) {
       areaScales.push({
         pref: prefOfArea(capped),
@@ -436,9 +407,7 @@ export function parseWolfx(raw: string, sourceId: string): EventInput[] {
 }
 
 /**
- * ------------------
- * Wolfx 経由の緊急地震速報（HTTP取得）アダプタ。
- * ------------------
+ * 🌋 Wolfx 経由の緊急地震速報（HTTP取得）アダプタ。
  */
 export const wolfxHttpAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'wolfx-http',
@@ -449,17 +418,13 @@ export const wolfxHttpAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /*
- * ------------------
- * GDACS（世界災害警報）
- * ------------------
+ * 🌦️ GDACS（世界災害警報）
  */
 /**
- * -----------------------------------------------------------------
- * GDACS RSS。Green/Orange/Red 警報レベル付きの自動複合災害影響
+ * 🌦️ GDACS RSS。Green/Orange/Red 警報レベル付きの自動複合災害影響
  * 推定（EQ/TC/FL/VO/DR/WF）。データは出典明記で無料。推定は自動で
  * 未審査であり、公式警報の代替にしてはならない。本文は日本語
  * テンプレートとして再構築し、英語原文は metadata に残す。
- * -----------------------------------------------------------------
  */
 const GDACS_TYPE_JA: Record<string, string> = {
   EQ: '地震',
@@ -482,9 +447,7 @@ const GDACS_LEVEL_DESC_JA: Record<string, string> = {
 };
 
 /**
- * ------------------
- * 固定の GDACS 重大度表現をローカライズする。不明なテキストは保持する。
- * ------------------
+ * 💡 固定の GDACS 重大度表現をローカライズする。不明なテキストは保持する。
  */
 function gdacsSeverityJa(text: string): string {
   return text
@@ -504,9 +467,7 @@ function gdacsSeverityJa(text: string): string {
 }
 
 /**
- * ------------------
- * GDACS 世界災害警報のアダプタ。自動推定である旨を本文に明記する。
- * ------------------
+ * 🌦️ GDACS 世界災害警報のアダプタ。自動推定である旨を本文に明記する。
  */
 export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'gdacs',
@@ -546,10 +507,8 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         severityText ? `規模・影響：${gdacsSeverityJa(severityText)}` : null,
         'GDACSの自動推定です。公式発表の代替ではありません。',
       ].filter(Boolean);
-      // ------------------
-      // 地震警報は規模を構造化し、地震報との同一現象照合に
+      // 🌋 地震警報は規模を構造化し、地震報との同一現象照合に
       // 使えるようにする（本文の自動推定文から読む）。
-      // ------------------
       const gdacsMagnitude =
         eventType === 'EQ'
           ? magnitudeOrNull(
@@ -574,9 +533,7 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           level === 'Red' ? 'critical' : level === 'Orange' ? 'high' : 'low',
         latitude: latitudeOrNull(num(xmlTagText(block, 'geo:lat'))),
         longitude: longitudeOrNull(num(xmlTagText(block, 'geo:long'))),
-        // ------------------
-        // 不正な日付で RangeError を投げず、その項目だけ時刻なしにする。
-        // ------------------
+        // 🕐 不正な日付で RangeError を投げず、その項目だけ時刻なしにする。
         occurredAt:
           isoOrNull(fromDate) ?? isoOrNull(xmlTagText(block, 'pubDate')),
         expiresAt: isoOrNull(toDate)
@@ -587,9 +544,7 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           alertLevel: level,
           episodeId: xmlTagText(block, 'gdacs:episodeid'),
           url: xmlTagText(block, 'link'),
-          // ------------------
-          // GDACS の影響推定は自動で未審査である。
-          // ------------------
+          // 💡 GDACS の影響推定は自動で未審査である。
           reviewStatus: 'preliminary',
           sourceUpdatedAt: isoOrNull(xmlTagText(block, 'pubDate')),
           ...localizationMeta(
@@ -608,18 +563,14 @@ export const gdacsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /*
- * ------------------
- * GeoJSON 海外地震（USGS / EMSC）
- * ------------------
+ * 🌋 GeoJSON 海外地震（USGS / EMSC）
  */
 /**
- * ------------------------------------------------------------------
- * USGS フィーチャは properties.title/place を持つ
+ * 🗺️ USGS フィーチャは properties.title/place を持つ
  * （"M 4.6 - 247 km SSW of Cilacap, Indonesia"）。EMSC FDSN
  * フィーチャは代わりに properties.flynn_region
  * （"SOUTH OF JAVA, INDONESIA"）、ISO 時刻、負の深さ座標を持つ。
  * どちらも日本語のタイトル／地域へ正規化する。
- * ------------------------------------------------------------------
  */
 function parseGeoJson(raw: string, sourceId: string): EventInput[] {
   const data = obj(parseJson(raw));
@@ -644,11 +595,9 @@ function parseGeoJson(raw: string, sourceId: string): EventInput[] {
       const placeLoc = rawPlace ? localizePlaceName(rawPlace) : null;
       const titleLoc = rawTitle ? localizeQuakeTitle(rawTitle) : null;
       const region = placeLoc?.text ?? null;
-      // -------------------------------------------------------------
-      // USGS は審査段階を明示する（automatic = 機械解、reviewed =
+      // 💡 USGS は審査段階を明示する（automatic = 機械解、reviewed =
       // 分析者審査済み）。EMSC FDSN フィーチャは明示しないため、
       // そのステータスは推測せず不明のままにする。
-      // -------------------------------------------------------------
       const sourceStatus = str(p.status);
       const reviewStatus =
         sourceId === 'usgs'
@@ -686,9 +635,7 @@ function parseGeoJson(raw: string, sourceId: string): EventInput[] {
           reviewStatus,
           sourceStatus,
           sourceUpdatedAt,
-          // ------------------
-          // 存在する場合の EMSC 寄与機関（審査フラグではない）。
-          // ------------------
+          // 💡 存在する場合の EMSC 寄与機関（審査フラグではない）。
           auth: str(p.auth),
           ...localizationMeta({title: rawTitle, place: rawPlace}, [
             placeLoc,
@@ -700,17 +647,13 @@ function parseGeoJson(raw: string, sourceId: string): EventInput[] {
 }
 
 /**
- * ------------------
- * 米国地質調査所（USGS）地震情報のアダプタ。地名は日本語化する。
- * ------------------
+ * 🌋 米国地質調査所（USGS）地震情報のアダプタ。地名は日本語化する。
  */
 export const usgsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'usgs',
   pollIntervalSec: 60,
   requiresCredential: false,
-  // ------------------
-  // 深掘り時は過去1週間分を取り、欠けた過去地震を補完する。
-  // ------------------
+  // 🌋 深掘り時は過去1週間分を取り、欠けた過去地震を補完する。
   async fetch(ctx) {
     const deep = shouldDeepFetch('usgs', ctx.now);
     const span = deep ? '4.5_week' : '4.5_day';
@@ -725,17 +668,13 @@ export const usgsAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /**
- * ------------------
- * 欧州地中海地震センター（EMSC）地震情報のアダプタ。
- * ------------------
+ * 🌋 欧州地中海地震センター（EMSC）地震情報のアダプタ。
  */
 export const emscAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'emsc',
   pollIntervalSec: 60,
   requiresCredential: false,
-  // ------------------
-  // 深掘り時は100件まで取り、欠けた過去地震を補完する。
-  // ------------------
+  // 🌋 深掘り時は100件まで取り、欠けた過去地震を補完する。
   async fetch(ctx) {
     const deep = shouldDeepFetch('emsc', ctx.now);
     const limit = deep ? 100 : 10;
@@ -750,9 +689,7 @@ export const emscAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /*
- * ------------------
- * BMKG（インドネシア）
- * ------------------
+ * 💡 BMKG（インドネシア）
  */
 export const bmkgAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'bmkg',
@@ -770,10 +707,8 @@ export const bmkgAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const regionLoc = rawRegion ? localizeBmkgRegion(rawRegion) : null;
       const potensiLoc = rawPotensi ? localizeBmkgPotensi(rawPotensi) : null;
       const region = regionLoc?.text ?? null;
-      // -------------------------------------------------------------
-      // Coordinates の "lat,lon" が正。Lintang/Bujur は num() が
+      // 🔄 Coordinates の "lat,lon" が正。Lintang/Bujur は num() が
       // 解析できない LU/LS（N/S）と BT/BB（E/W）接尾辞を持つ。
-      // -------------------------------------------------------------
       const coords = (str(g.Coordinates) ?? '').split(',').map(v => num(v));
       const depthKm = depthOrNull(num(g.Kedalaman));
       return {
@@ -789,9 +724,7 @@ export const bmkgAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         longitude: longitudeOrNull(coords[1]),
         occurredAt: isoOrNull(str(g.DateTime)),
         metadata: {
-          // ------------------
-          // BMKG のリストには自動／審査済みの区別がない。
-          // ------------------
+          // 📋 BMKG のリストには自動／審査済みの区別がない。
           reviewStatus: null,
           ...localizationMeta(
             {
@@ -808,9 +741,7 @@ export const bmkgAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /*
- * ------------------
- * CWA（台湾、認証情報必須）
- * ------------------
+ * 🔐 CWA（台湾、認証情報必須）
  */
 export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'cwa',
@@ -826,9 +757,7 @@ export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       err.status = 401;
       throw err;
     }
-    // ------------------
-    // 認証情報は Authorization ヘッダに入れ、URL には決して入れない。
-    // ------------------
+    // 🔐 認証情報は Authorization ヘッダに入れ、URL には決して入れない。
     return fetchText(
       ctx,
       'https://opendata.cwa.gov.tw/api/v1/rest/datastore/E-A0015-001',
@@ -852,9 +781,7 @@ export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const depthKm = depthOrNull(
         num(info.FocalDepth) ?? num(epi.Depth) ?? num(info.Depth),
       );
-      // ------------------
-      // OriginTime はオフセットなしの台湾現地時間（UTC+8）。
-      // ------------------
+      // 🕐 OriginTime はオフセットなしの台湾現地時間（UTC+8）。
       const origin = str(info.OriginTime);
       const occurredAt =
         origin && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(origin)
@@ -873,10 +800,8 @@ export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         longitude: longitudeOrNull(num(epi.EpicenterLongitude)),
         occurredAt,
         metadata: {
-          // ----------------------------------------------------
-          // CWA 報告には自動／審査済みの区別がない。報告種別と
+          // 💡 CWA 報告には自動／審査済みの区別がない。報告種別と
           // マグニチュード尺度は原文のまま保持する。
-          // ----------------------------------------------------
           reviewStatus: null,
           reportType: str(q.ReportType),
           magType: str(obj(info.EarthquakeMagnitude).MagnitudeType),
@@ -891,13 +816,10 @@ export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /*
- * ------------------
- * PTWC Atom フィード
- * ------------------
+ * 💡 PTWC Atom フィード
  */
 /**
- * ------------------------------------------------------------------
- * 実際の PTWC/NTWC Atom の形。フィードタイトルが速報カテゴリ
+ * 🧩 実際の PTWC/NTWC Atom の形。フィードタイトルが速報カテゴリ
  * （"Tsunami Information Statement Number 1"）を持ち、各エントリ
  * タイトルは影響地（"45 miles E of Amchitka, Alaska"）で、summary
  * は Category / Bulletin Issue Time (UTC) / Preliminary Magnitude /
@@ -905,7 +827,6 @@ export const cwaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
  * 本文はそれらフィールドから日本語で再構築する（UTC に JST を併記）。
  * 定型の英語 Definition は metadata.original にのみ保持する。
  * 不明な Note 文は原文のまま保持し、決して落とさない。
- * ------------------------------------------------------------------
  */
 function stripXmlTags(html: string): string {
   return html
@@ -923,9 +844,7 @@ function stripXmlTags(html: string): string {
 }
 
 /**
- * ------------------
- * 太平洋津波警報センター（PTWC）のアダプタ。発表時刻と対象地域を保つ。
- * ------------------
+ * 🌊 太平洋津波警報センター（PTWC）のアダプタ。発表時刻と対象地域を保つ。
  */
 export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'ptwc',
@@ -949,9 +868,7 @@ export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const block = m[1]!;
       const rawTitle = xmlTagText(block, 'title');
       if (!rawTitle) continue;
-      // ------------------
-      // summary は XHTML。br を改行として残すため生の内側を読む。
-      // ------------------
+      // 💡 summary は XHTML。br を改行として残すため生の内側を読む。
       const rawSummary =
         block.match(/<summary(?:\s[^>]*)?>([\s\S]*?)<\/summary>/)?.[1] ?? null;
       const summaryText = rawSummary ? stripXmlTags(rawSummary) : '';
@@ -997,11 +914,9 @@ export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const isFinalBulletin = /final statement|final bulletin/i.test(
         summaryText,
       );
-      // ------------------
-      // 発生時刻があればそれを occurredAt にする。発表時刻の
+      // 🌊 発生時刻があればそれを occurredAt にする。発表時刻の
       // ままだと国内津波報との照合窓（10分）から外れて別行に
       // 残っていた。
-      // ------------------
       const originRaw = field('Origin Time') ?? field('Earthquake Origin Time');
       const originIso = originRaw
         ? isoOrNull(
@@ -1031,10 +946,8 @@ export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         magnitude !== null ? `暫定マグニチュード：${magnitudeRaw}` : null,
         region ? `対象地域：${region}` : null,
         noteLoc ? `注記：${noteLoc.text}` : null,
-        // -----------------------------------------------------------------
-        // 構造化フィールドが全くない場合は、生 XHTML を出すのではなく、
+        // 💡 構造化フィールドが全くない場合は、生 XHTML を出すのではなく、
         // タグを除去した summary を既知のフレーズでローカライズして保持する。
-        // -----------------------------------------------------------------
         !summaryText.includes('Category:') && summaryText
           ? localizeTsunamiText(summaryText).text
           : null,
@@ -1051,10 +964,8 @@ export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         longitude: longitudeOrNull(num(xmlTagText(block, 'geo:long'))),
         occurredAt: originIso ?? isoOrNull(xmlTagText(block, 'updated')),
         metadata: {
-          // ---------------------------------------------------
-          // PTWC のマグニチュードは明示的に暫定値。最終声明が
+          // 💡 PTWC のマグニチュードは明示的に暫定値。最終声明が
           // 速報シリーズを閉じる。
-          // ---------------------------------------------------
           reviewStatus: isFinalBulletin
             ? 'final'
             : magnitudeRaw
@@ -1062,10 +973,8 @@ export const ptwcAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
               : null,
           bulletinNumber,
           magType,
-          // ------------------
-          // 区分から津波ステータスを持たせ、深刻度判定と表示が
+          // 🌊 区分から津波ステータスを持たせ、深刻度判定と表示が
           // 国内報と同じ語彙で扱えるようにする。
-          // ------------------
           tsunamiStatus:
             categoryJa === '津波警報'
               ? 'warning'

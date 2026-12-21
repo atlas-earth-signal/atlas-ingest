@@ -13,22 +13,16 @@ import {
 } from './shared.ts';
 
 /**
- * ------------------------------------------------------------------
- * 通信障害アダプタ（Docomo / SoftBank / Rakuten）。1事業者の
+ * 🚨 通信障害アダプタ（Docomo / SoftBank / Rakuten）。1事業者の
  * 失敗はそのスコープだけを除外し、全滅時のみ失敗する。
- * ------------------------------------------------------------------
  */
 
 /*
- * ------------------
- * telecom-outage: ドコモ／ソフトバンク／楽天モバイル
- * ------------------
+ * 💡 telecom-outage: ドコモ／ソフトバンク／楽天モバイル
  */
 
-// ----------------------------------------------------------------
-// ステータスアイコンファイル -> ラベル。ページ凡例由来
+// 📁 ステータスアイコンファイル -> ラベル。ページ凡例由来
 // （2026-12-12 に実確認。確認時点では全行が img_good / 正常だった）。
-// ----------------------------------------------------------------
 const DOCOMO_STATUS_LABELS: Record<string, string> = {
   'img_good.png': '正常',
   'img_nogood_2.png': 'ご利用しづらい状況（端末操作等により改善する場合あり）',
@@ -43,13 +37,12 @@ const TELECOM_CARRIERS = {
 } as const;
 type TelecomCarrier = keyof typeof TELECOM_CARRIERS;
 
-/* ---------------------------------------------------------------
-   ソフトバンクの一覧ページは JS 描画で、静的 HTML に詳細リンクは
+/* ⚠️ ソフトバンクの一覧ページは JS 描画で、静的 HTML に詳細リンクは
    含まれない（2026-12-12 に実機で確認: 200 だがリンク
    0件）。ページ自身が呼ぶ公式 JSON（CreateJson、category=mobile /
    sub_category=important / language=ja-JP）をそのまま使う。
    language が ja-JP でないと data が空／null になる点に注意。
-   --------------------------------------------------------------- */
+ */
 const SOFTBANK_LIST_URL =
   'https://www.softbank.jp/scsystem/api/CreateJson/' +
   '?category=mobile&sub_category=important&language=ja-JP';
@@ -117,10 +110,8 @@ function parseDocomoTelecom(raw: string): EventInput[] {
       region: area,
       severity: status === 'down' ? 'medium' : 'low',
       metadata: {
-        // --------------------------------------------------------
-        // a2s互換契約。carrier は enum、carrierName は表示名、
+        // 🖥️ a2s互換契約。carrier は enum、carrierName は表示名、
         // areas は {name, status} の配列である。
-        // --------------------------------------------------------
         carrier: 'docomo',
         carrierName: 'NTTドコモ',
         areas: [{name: area, status}],
@@ -138,8 +129,7 @@ function parseDocomoTelecom(raw: string): EventInput[] {
 }
 
 /**
- * ----------------------------------------------------------------
- * SoftBank / Rakuten は障害通知を詳細ページのリストとして公開する
+ * 📡 SoftBank / Rakuten は障害通知を詳細ページのリストとして公開する
  * （ステータス表なし）。タイトルが障害を示す間は通知が有効で、
  * 復旧するとタイトルが【復旧】/【回復】接頭辞で書き換わり、
  * active set から外れてイベントが解決する。メンテナンス通知は
@@ -150,13 +140,10 @@ function parseDocomoTelecom(raw: string): EventInput[] {
  * 形式エラー（不明）として扱い、全て問題なしには決してしない。
  * ソフトバンクは公式 JSON（parseSoftbankTelecom 参照）を使う。
  * 旧生ペイロードの softbankHtml（静的 HTML）も再処理用に読める。
- * ----------------------------------------------------------------
  */
 /**
- * ------------------------------------------------------------------
- * 通知1件の取捨とイベント化（HTML 一覧と SoftBank JSON で共通）。
+ * 📡 通知1件の取捨とイベント化（HTML 一覧と SoftBank JSON で共通）。
  * 復旧・メンテナンス・障害文言でないものは null。
- * ------------------------------------------------------------------
  */
 function noticeItem(
   carrier: Exclude<TelecomCarrier, 'docomo'>,
@@ -232,9 +219,7 @@ function parseNoticeTelecom(
       const id = m[2]!;
       if (seen.has(id)) continue;
       seen.add(id);
-      // ------------------
-      // 詳細リンクは事業者の公式オリジンだけを許可する。
-      // ------------------
+      // 💡 詳細リンクは事業者の公式オリジンだけを許可する。
       let detailUrl: string;
       try {
         const url = new URL(m[1]!, baseOrigin);
@@ -257,8 +242,7 @@ function parseNoticeTelecom(
 }
 
 /**
- * ----------------------------------------------------------------
- * ソフトバンク公式 JSON（CreateJson）。形は
+ * 📡 ソフトバンク公式 JSON（CreateJson）。形は
  * {total_count, data: [{month, list: [{title, url, date, ...}]}],
  * year} で、2026-12-12 に実機で確認した（当時は全9件が
  * 【復旧】済み）。data が空配列で total_count 0 は「掲載なし」
@@ -266,7 +250,6 @@ function parseNoticeTelecom(
  * （language 不一致時など）や想定外の形は不明として形式エラー。
  * 通知の取捨（復旧・メンテナンス・障害文言）は HTML 版と共通の
  * noticeItem に寄せ、構造化データのまま処理する。
- * ----------------------------------------------------------------
  */
 function parseSoftbankTelecom(rawJson: string): EventInput[] {
   const data = obj(parseJson(rawJson));
@@ -302,9 +285,7 @@ function parseSoftbankTelecom(rawJson: string): EventInput[] {
           'ソフトバンクの障害情報 JSON の項目形式を認識できませんでした',
         );
       }
-      // ------------------
-      // 公式オリジン外の URL を詳細リンクにしない。
-      // ------------------
+      // 💡 公式オリジン外の URL を詳細リンクにしない。
       let detailUrl: string;
       try {
         const parsed = new URL(url, 'https://www.softbank.jp');
@@ -329,9 +310,7 @@ function parseSoftbankTelecom(rawJson: string): EventInput[] {
     }
   }
   if (listed === 0 && data.total_count !== 0) {
-    // ------------------
-    // 掲載なし。total_count と食い違う場合は不明とする。
-    // ------------------
+    // 💡 掲載なし。total_count と食い違う場合は不明とする。
     throw new SourceFormatError(
       'ソフトバンクの障害情報 JSON の件数が一致しませんでした',
     );
@@ -342,9 +321,7 @@ function parseSoftbankTelecom(rawJson: string): EventInput[] {
 interface TelecomBundle {
   docomoHtml: string | null;
   softbankJson?: string | null;
-  // ------------------
-  // 旧生ペイロード互換（静的 HTML。再処理用）。
-  // ------------------
+  // 💡 旧生ペイロード互換（静的 HTML。再処理用）。
   softbankHtml?: string | null;
   rakutenHtmls: string[];
   rakutenComplete: boolean;
@@ -357,9 +334,7 @@ function parseTelecomBundle(raw: string): {
   complete: boolean;
   partialErrors: string[];
 } {
-  // ------------------
-  // 旧生ペイロードは Docomo ページのみである。
-  // ------------------
+  // 💡 旧生ペイロードは Docomo ページのみである。
   if (!raw.trimStart().startsWith('{')) {
     return {
       events: parseDocomoTelecom(raw),
@@ -394,11 +369,10 @@ function parseTelecomBundle(raw: string): {
   }
   const events: EventInput[] = [];
   const scopes: string[] = [];
-  /* -------------------------------------------------------------
-     事業者単位の失敗分離。取得失敗（carrierErrors）も形式エラーも、
+  /* 🚨 事業者単位の失敗分離。取得失敗（carrierErrors）も形式エラーも、
      その事業者を不明として記録しスコープ外にするだけで、他社の
      イベントは捨てない。全事業者が読めない場合のみ例外とする。
-     ------------------------------------------------------------- */
+   */
   const partialErrors: string[] = [];
   const readable = new Set<TelecomCarrier>();
   const attempt = (carrier: TelecomCarrier, run: () => EventInput[]): void => {
@@ -426,10 +400,8 @@ function parseTelecomBundle(raw: string): {
     attempt('rakuten', () =>
       parseNoticeTelecom('rakuten', bundle.rakutenHtmls),
     );
-    // -----------------------------------------------------------
-    // 長期化した通知は1ページ目から押し出され得る。不在を証明する
+    // 📡 長期化した通知は1ページ目から押し出され得る。不在を証明する
     // のは3ページ全ての取得のみであり、部分取得では決して閉じない。
-    // -----------------------------------------------------------
     if (readable.has('rakuten') && bundle.rakutenComplete) {
       scopes.push('carrier:rakuten');
     }
@@ -455,15 +427,13 @@ function parseTelecomBundle(raw: string): {
 }
 
 /**
- * --------------------------------------------------------------
- * Webクライアントが検証する3キャリア（docomo / softbank / rakuten）の
+ * 📡 Webクライアントが検証する3キャリア（docomo / softbank / rakuten）の
  * 通信障害。各キャリアは独立に取得する。1キャリアの失敗はその
  * イベントに触れず（そのスコープが単に対象外になる）、他はなお
  * 更新する。ポーリングが失敗するのは全失敗の場合のみ。条件。
  * 3社とも障害通知の再配布ライセンスを認めていないため、ソースは
  * opt-in / 内部向けのままで、イベントはステータス事実＋リンク
  * のみを持つ（docs/data-sources.md）。
- * --------------------------------------------------------------
  */
 export const telecomOutageAdapter: SourceAdapter = Object.freeze<SourceAdapter>(
   {
@@ -516,9 +486,7 @@ export const telecomOutageAdapter: SourceAdapter = Object.freeze<SourceAdapter>(
           }
           bundle.rakutenComplete = failuresForPages.length === 0;
           if (failuresForPages.length) {
-            // ------------------
-            // 部分取得も不明として記録する（閉じない）。
-            // ------------------
+            // 📥 部分取得も不明として記録する（閉じない）。
             bundle.carrierErrors.rakuten =
               '一覧の一部ページを取得できませんでした: ' +
               safeErrorText(failuresForPages[0]);
@@ -553,5 +521,3 @@ export const telecomOutageAdapter: SourceAdapter = Object.freeze<SourceAdapter>(
     },
   },
 );
-
-/* ================================================================== */

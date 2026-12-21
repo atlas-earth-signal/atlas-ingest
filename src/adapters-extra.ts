@@ -17,23 +17,17 @@ import {
 } from './shared.ts';
 
 /**
- * ------------------------------------------------------------------
- * 追加経路。NOWPHAS 波浪観測と香港天文台の
+ * 🌋 追加経路。NOWPHAS 波浪観測と香港天文台の
  * 有感地震報告。両者の利用条件確認は docs/data-sources.md にある。
- * ------------------------------------------------------------------
  */
 
 /*
- * ------------------
- * NOWPHAS 波浪観測
- * ------------------
+ * 💡 NOWPHAS 波浪観測
  */
 
-// ---------------------------------------------------------------
-// リアルタイムサイト自体の地図データ。観測局マスタ XML と全国
+// 🗺️ リアルタイムサイト自体の地図データ。観測局マスタ XML と全国
 // 現在値 XML 1件（2026-12-12 に実確認: マスタに120局、mapdata
 // 124行、有義波高あり56件）。観測局ごとの取得はしない。
-// ---------------------------------------------------------------
 const NOWPHAS_SETUP_URL = 'https://nowphas.mlit.go.jp/PROG/xml/POINT_SETUP.xml';
 const NOWPHAS_MAP_URL = 'https://nowphas.mlit.go.jp/mapxml/';
 
@@ -57,9 +51,7 @@ const COMPASS_JA: Record<string, string> = {
 };
 
 /**
- * ------------------
- * "202612121900"（JST）-> ISO 8601、または null。
- * ------------------
+ * 💡 "202612121900"（JST）-> ISO 8601、または null。
  */
 function nowphasTimeIso(raw: string | null): string | null {
   const m = raw?.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/);
@@ -67,10 +59,8 @@ function nowphasTimeIso(raw: string | null): string | null {
 }
 
 /**
- * ------------------------------------------------------
- * 有義波の値。通常の数値、圧力から導出した推定値は "(1.23)"、
+ * 💡 有義波の値。通常の数値、圧力から導出した推定値は "(1.23)"、
  * 欠測は "" / "99999"。
- * ------------------------------------------------------
  */
 function nowphasValue(
   raw: string,
@@ -113,8 +103,7 @@ function parseNowphasSetup(xml: string): Map<string, NowphasStation> {
 }
 
 /**
- * -----------------------------------------------------------------
- * NOWPHAS（全国港湾海洋波浪情報網）の有義波観測。
+ * ⚙️ NOWPHAS（全国港湾海洋波浪情報網）の有義波観測。
  * 潮位と同様のスナップショット意味論。現在値のある観測局ごとに
  * 波浪イベント1件、安定した同一性、陳腐化バックストップとしての
  * expiresAt（観測局が欠けるのは欠測であり全て問題なしではない
@@ -123,18 +112,15 @@ function parseNowphasSetup(xml: string): Map<string, NowphasStation> {
  * 再配布は出典表示必須（政府標準利用規約／CC BY 互換）だが、
  * サイトは定期的な自動収集を控えるよう求めているため、この経路は
  * opt-in で既定は内部向け（docs/data-sources.md）。
- * -----------------------------------------------------------------
  */
 export const nowphasAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'nowphas',
   pollIntervalSec: 1200,
   requiresCredential: false,
   async fetch(ctx) {
-    // -----------------------------------------------------------
-    // 地図ページはキャッシュ回避用サフィックスを付ける。固定の
+    // 🗺️ 地図ページはキャッシュ回避用サフィックスを付ける。固定の
     // サフィックスにより要求を識別可能かつキャッシュに優しく保つ。
     // マスタと現在値は独立なので並行取得する。
-    // -----------------------------------------------------------
     const [setup, map] = await Promise.all([
       fetchText(ctx, NOWPHAS_SETUP_URL, {}, 20_000),
       fetchText(ctx, `${NOWPHAS_MAP_URL}atlas`, {}, 20_000),
@@ -187,18 +173,14 @@ export const nowphasAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const station = stations.get(code);
       if (!station) continue;
       const height = nowphasValue(tag(m[2]!, 'yugiha'), 50);
-      // ------------------
-      // 欠測のためイベントなし
-      // ------------------
+      // 💡 欠測のためイベントなし
       if (!height) continue;
       const period = nowphasValue(tag(m[2]!, 'shiyuki'), 60);
       const rawDirection = tag(m[2]!, 'namimuki').trim();
       const direction = rawDirection in COMPASS_JA ? rawDirection : null;
       const directionJa = direction ? (COMPASS_JA[direction] ?? null) : null;
-      // -----------------------------------------------------------
-      // GPS ブイはコード800-899、偶数時観測局はマスタでフラグが
+      // 🕐 GPS ブイはコード800-899、偶数時観測局はマスタでフラグが
       // 立っている。各区分に固有のフレーム時刻がある。
-      // -----------------------------------------------------------
       const codeNum = Number(code);
       const observedAt =
         codeNum >= 800 && codeNum < 900
@@ -245,9 +227,7 @@ export const nowphasAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /*
- * ------------------
- * 香港天文台 有感地震（HKO）
- * ------------------
+ * 🌋 香港天文台 有感地震（HKO）
  */
 
 const HKO_URL =
@@ -255,14 +235,12 @@ const HKO_URL =
   '?dataType=feltearthquake&lang=en';
 
 /**
- * -----------------------------------------------------------------
- * 香港天文台の有感地震報告。公式オープンデータ API 経由
+ * 🌋 香港天文台の有感地震報告。公式オープンデータ API 経由
  * （DATA.GOV.HK 条件: 出典表示付きで再配布可）。API は最新の
  * 報告1件を返し、なければ {} を返す（2026-12-12 に実確認）。
  * 不在は復旧の信号ではないため active-set 終了判定はしない。
  * 地域名は地名辞書を通す。英語の詳細文は metadata（原文）に
  * 残し、本文には決して入れない。
- * -----------------------------------------------------------------
  */
 export const hkoAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
   id: 'hko',
@@ -275,9 +253,7 @@ export const hkoAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       throw new SourceFormatError('HKO の応答形式を認識できませんでした');
     }
     const data = obj(parsed);
-    // ------------------
-    // 有感報告なし
-    // ------------------
+    // 💡 有感報告なし
     if (Object.keys(data).length === 0) return [];
     const ptime = isoOrNull(str(data.ptime));
     const magnitude = magnitudeOrNull(num(data.mag));
@@ -328,9 +304,7 @@ export const hkoAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
 });
 
 /**
- * ------------------
- * 追加観測アダプタ（NOWPHAS・HKO）の一覧。
- * ------------------
+ * 📋 追加観測アダプタ（NOWPHAS・HKO）の一覧。
  */
 export const EXTRA_ADAPTERS: readonly SourceAdapter[] = Object.freeze([
   nowphasAdapter,
