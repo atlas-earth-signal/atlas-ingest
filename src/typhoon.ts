@@ -69,8 +69,14 @@ export function typhoonMetadata(
 ): Record<string, unknown> {
   if (!hasTyphoonInfo(info)) return {};
   return {
-    ...(info.typhoonName !== null ? {typhoonName: info.typhoonName} : {}),
-    ...(info.typhoonNumber !== null ? {typhoonNumber: info.typhoonNumber} : {}),
+    // 🌀 typhoonName / typhoonNumber は表示用DTO用、name / number は
+    // 互換DTOが読むキー。片方だけでは互換側で呼名・号数が落ちる。
+    ...(info.typhoonName !== null
+      ? {typhoonName: info.typhoonName, name: info.typhoonName}
+      : {}),
+    ...(info.typhoonNumber !== null
+      ? {typhoonNumber: info.typhoonNumber, number: String(info.typhoonNumber)}
+      : {}),
     ...(info.centralPressureHpa !== null
       ? {centralPressureHpa: info.centralPressureHpa}
       : {}),

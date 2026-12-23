@@ -28,6 +28,11 @@ import {
   parseTsunamiAnnouncementIdentity,
   parseTsunamiDetail,
 } from './tsunami.ts';
+import {
+  applyJmaDetail,
+  JMA_DETAIL_KIND_PRIORITY,
+  parseJmaDetail,
+} from './jma-detail.ts';
 import {parseTyphoonXml, typhoonMetadata} from './typhoon.ts';
 import type {TyphoonInfo} from './typhoon.ts';
 
@@ -1197,7 +1202,7 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
   const warnPrefs = [
     ...new Set(fields.forecastAreas.filter(a => a.isWarn).map(a => a.pref)),
   ];
-  return {
+  const event: EventInput = {
     sourceId: 'dmdss',
     externalId,
     kind,
@@ -1326,6 +1331,15 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
       sourceUpdatedAt: announcedAt,
     },
   };
+  // 🌦️ 気象・火山・定時電文は電文XML自体が詳細文書であるため、
+  // jma-xml 経路の詳細取得と同じ構造化項目（現象・対象区域・天気・
+  // 気温・噴火警戒レベル・降灰）をここでも取り込む。取り込まないと
+  // 同じ電文でも経路によって metadata キーの有無が変わり、表示用・
+  // 互換DTOへ値が届かない。
+  if (trimmed.startsWith('<') && JMA_DETAIL_KIND_PRIORITY[kind] !== undefined) {
+    return applyJmaDetail(event, parseJmaDetail(bodyText));
+  }
+  return event;
 }
 
 /**

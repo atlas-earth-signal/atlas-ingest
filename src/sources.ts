@@ -321,7 +321,11 @@ export const SOURCES: readonly SourceMeta[] = Object.freeze([
     '出典：日本道路交通情報センター（JARTIC）',
     {
       implementation: 'implemented',
-      coverageNote: '設計上イベントは生成せず、観測の取得・検証のみ。',
+      // 🔐 再配布条件が未確認のため、他の opt-in 経路と同じく
+      // 有効化しても既定では公開面に出さない（イベントは生成しない）。
+      publicVisibility: 'internal_only',
+      coverageNote:
+        '設計上イベントは生成せず、観測の取得・検証のみ。再配布条件未確認のため既定無効（opt-in）。',
     },
   ),
   meta('fdma', '総務省消防庁', '総務省消防庁', '出典：総務省消防庁', {

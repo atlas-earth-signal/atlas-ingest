@@ -65,6 +65,12 @@ describe('adapter registry', () => {
     for (const a of [...IMPLEMENTED_ADAPTERS, ...FIXTURE_ADAPTERS]) {
       expect(SOURCES.some(s => s.id === a.id)).toBe(true);
     }
+    // 🔐 opt-in 経路は有効化しても既定では公開面に出ない。
+    for (const id of OPT_IN_SOURCE_IDS) {
+      expect(SOURCES.find(s => s.id === id)?.publicVisibility).toBe(
+        'internal_only',
+      );
+    }
   });
 });
 
@@ -116,6 +122,21 @@ describe('adapter parsing (fixtures)', () => {
     ]);
     expect(e?.metadata?.tsunamiStatus).toBe('none');
     expect(e?.body).toContain('津波の心配はありません');
+    // 🌋 ユーザー感知情報は感知件数を metadata.count へも載せる。
+    const [u] = p2pAdapter.parse(
+      JSON.stringify([
+        {
+          id: 'u1',
+          code: 9611,
+          time: '2026/12/12 10:00:00',
+          count: 42,
+          issue: {time: '2026/12/12 10:00:00'},
+          earthquake: {time: '2026/12/12 09:59:00', hypocenter: {}},
+        },
+      ]),
+    );
+    expect(u?.kind).toBe('userquake');
+    expect(u?.metadata?.count).toBe(42);
   });
   test('wolfx eew (Magunitude typo tolerated)', () => {
     const [e] = parseWolfx(
@@ -175,6 +196,7 @@ describe('adapter parsing (fixtures)', () => {
     );
     expect(e?.kind).toBe('forecast');
     expect(e?.body).toBe('晴れ');
+    expect(e?.metadata?.weather).toEqual(['晴れ']);
     expect(e?.severity).toBe('info');
   });
   test('jma-xml feed', () => {
@@ -430,6 +452,61 @@ describe('scheduler', () => {
     ).toBe(0);
     expect(seen).toEqual(['new']);
     expect(store.getSourceState('usgs').health).toBe('ok');
+    store.close();
+  });
+  test('failed first sync stays initial-sync on retry after restart', async () => {
+    const store = new Store(':memory:');
+    // 🕐 再起動直後を再現する: 前回成功はDBにあるが、このプロセスでは
+    // まだ同期していない。
+    store.saveSourceState({
+      sourceId: 'usgs',
+      health: 'ok',
+      lastAttemptAt: '2026-12-11T00:00:00.000Z',
+      lastSuccessAt: '2026-12-11T00:00:00.000Z',
+      consecutiveFailures: 0,
+      lastErrorClass: null,
+      lastError: null,
+      nextRunAt: null,
+      circuitOpenUntil: null,
+      lastItemCount: 0,
+    });
+    const feature = (id: string) => ({
+      id,
+      properties: {mag: 6.0, place: 'X', time: 1765500000000, title: 'M 6.0'},
+      geometry: {coordinates: [140, 35, 10]},
+    });
+    const body = JSON.stringify({features: [feature('us-a'), feature('us-b')]});
+    const adapter = {
+      ...usgsAdapter,
+      fetch: async () => ({body, contentType: 'application/json'}),
+    };
+    const original = store.upsertEvent.bind(store);
+    let failOnce = true;
+    store.upsertEvent = ((input, now) => {
+      if (failOnce && input.externalId === 'us-b') {
+        failOnce = false;
+        throw new Error('store unavailable');
+      }
+      return original(input, now);
+    }) as Store['upsertEvent'];
+    const initialFlags: boolean[] = [];
+    const scheduler = new Scheduler({
+      store,
+      adapters: [adapter],
+      credentials: {},
+      logger: silent,
+      random: () => 0,
+      onTransition: (_e, _t, ctx) => initialFlags.push(ctx.initialSync),
+    });
+    expect((await scheduler.runSource(adapter, new Date(), true)).ok).toBe(
+      false,
+    );
+    expect((await scheduler.runSource(adapter, new Date(), true)).ok).toBe(
+      true,
+    );
+    // 📥 失敗で取りこぼした滞留分も初期同期として扱われ、通常配信へ
+    // 化けないこと（全遷移が initialSync）。
+    expect(initialFlags).toEqual([true, true]);
     store.close();
   });
 });

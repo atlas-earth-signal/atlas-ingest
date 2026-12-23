@@ -67,7 +67,10 @@ export const jmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
       const first = obj(series[0]);
       const areaWrap = obj(arr(first.areas)[0]);
       const area = obj(areaWrap.area);
-      const weather = str(arr(areaWrap.weathers)[0]);
+      const weathers = arr(areaWrap.weathers)
+        .map(w => str(w))
+        .filter((w): w is string => w !== null && w.trim() !== '')
+        .slice(0, 4);
       out.push({
         sourceId: 'jma',
         // 💡 地域ごとに安定。新規発行ごとに新しいイベントを作って旧を
@@ -75,10 +78,12 @@ export const jmaAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         externalId: `jma-forecast-${str(area.code) ?? 'x'}`,
         kind: 'forecast',
         title: `天気予報 ${str(area.name) ?? ''}`.trim(),
-        body: weather,
+        body: weathers[0] ?? null,
         region: str(area.name),
         severity: 'info',
         occurredAt: isoOrNull(str(entry.reportDatetime)),
+        // 🌦️ 表示用DTOは metadata.weather を読む。本文だけでは届かない。
+        metadata: weathers.length ? {weather: weathers} : {},
       });
     }
     return out;

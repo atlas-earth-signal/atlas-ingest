@@ -8,6 +8,7 @@ import {
   validateJmaDetail,
 } from './jma-detail.ts';
 import {jmaXmlAdapter, parseWolfx} from './adapters.ts';
+import {parseDmdssMessage} from './dmdss.ts';
 import {kawabouAdapter} from './adapters-env.ts';
 
 const VOLCANO_XML = `<Report><Head><Title>降灰予報（定時）</Title>
@@ -114,6 +115,26 @@ describe('jma detail XML', () => {
     expect(e.metadata?.volcanoLevel).toBe(3);
     expect(e.latitude).toBeCloseTo(31.58, 2);
     expect(e.body).toContain('降灰が予想されます');
+  });
+
+  test('dmdss volcano telegram carries the same detail metadata', () => {
+    // 🌋 同じ電文でも経路で metadata キーが変わらないこと。
+    const [e] = parseDmdssMessage(
+      JSON.stringify({
+        type: 'data',
+        classification: 'telegram.volcano',
+        head: {
+          type: 'VFVO53',
+          author: '鹿児島地方気象台',
+          time: '2026-12-14T02:00:00+09:00',
+        },
+        body: VOLCANO_XML,
+      }),
+    );
+    expect(e?.kind).toBe('volcano');
+    expect(e?.metadata?.volcanoLevel).toBe(3);
+    expect(e?.metadata?.level).toBe(3);
+    expect(e?.metadata?.volcanoLevelLabel).toBe('入山規制');
   });
 
   test('ashfall: windows, ejecta max, volcano name excluded, all areas kept', () => {

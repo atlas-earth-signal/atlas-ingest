@@ -43,7 +43,7 @@ source does not grant any rights in its data.
 | jma-risk | on | attribution-required | JMA website content, PDL 1.0. Same caveat as jma-nowcast. |
 | soramame | **opt-in** | restricted | Environment Ministry そらまめくん data rights: no redistribution licence confirmed. |
 | ptwc | on | redistributable | NWS/PTWC products are public domain unless marked otherwise; do not claim endorsement or present modified material as official. https://www.tsunami.gov/ |
-| xroad | on (observation only) | restricted / unconfirmed for redistribution | JARTIC xROAD traffic API requires source attribution and non-endorsement wording; whether third-party redistribution is allowed is unclear between the API terms and the JARTIC site terms. ATLAS generates **no events** from xroad (fetch/format validation only), so nothing is redistributed; keep it that way until clarified. |
+| xroad | **opt-in** (observation only) | restricted / unconfirmed for redistribution | JARTIC xROAD traffic API requires source attribution and non-endorsement wording; whether third-party redistribution is allowed is unclear between the API terms and the JARTIC site terms. ATLAS generates **no events** from xroad (fetch/format validation only), so nothing is redistributed; keep it that way until clarified. It is the ninth default-off route: the eight redistribution-restricted routes above/below plus xroad, which stays off because it produces no events and its terms are unconfirmed. Like the other opt-in routes it is internal-only by default. |
 | fdma | on | attribution-required | FDMA website content is PDL 1.0 unless otherwise marked. Report PDFs are fetched politely (recent reports only, per-poll cap, in-process cache). https://www.fdma.go.jp/about/others/post3.html |
 | mlit-road | **opt-in** | restricted / unconfirmed | NEXCO East ドラぷら terms forbid copying to other sites and commercial use (its RSS is notices, not a data licence). The MLIT road-information system's own redistribution terms could not be confirmed (the ministry's PDL 1.0 site policy was not shown to cover this system/third-party data). https://www.driveplaza.com/site_info/usage.html |
 | gdacs | on | attribution-required | GDACS API documentation states the data are free and asks users to acknowledge the source as "Global Disaster Alert and Coordination System, GDACS" (carried in the catalogue); the RSS channel likewise marks the feed public domain. The terms of use add that alerts are automatic, unreviewed estimates, are provided "as is", and must not substitute official alerts — ATLAS carries that disclaimer in the event body and coverage note. https://www.gdacs.org/documents/2025/GDACS_Terms_of_use_Mar_25.pdf |
@@ -73,7 +73,7 @@ Notes:
 
 ## Runtime master datasets (compat API)
 
-The a2s-compatible surface (docs/compat-api.md) fetches two master
+The a2s-compatible surface (server package docs) fetches two master
 datasets at runtime instead of shipping data in the repository.
 Terms as checked on **2026-12-12**:
 
@@ -112,5 +112,5 @@ hammer a provider into blocking everyone.
   source, not something to route around.
 - Map tiles are fetched by the browser directly from the provider
   for the visible area only — never bulk-download, prefetch, or
-  proxy them (see docs/self-hosted-tiles.md for offline use with
-  licensed data).
+  proxy them (see the server package's self-hosted-tiles doc for
+  offline use with licensed data).

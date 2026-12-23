@@ -83,6 +83,9 @@ describe('typhoon structured XML (VPTW)', () => {
     );
     expect(event.metadata?.typhoonName).toBe('モーラコット');
     expect(event.metadata?.typhoonNumber).toBe(8);
+    // 🌀 互換DTOが読む name / number も同じ値で載る。
+    expect(event.metadata?.name).toBe('モーラコット');
+    expect(event.metadata?.number).toBe('8');
     expect(event.metadata?.centralPressureHpa).toBe(940);
     expect(event.metadata?.maxWindSpeedMs).toBe(45);
     expect(event.metadata?.maxGustSpeedMs).toBe(65);

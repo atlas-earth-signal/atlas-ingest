@@ -236,6 +236,10 @@ export const p2pAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
           ),
           metadata: {
             code,
+            // 🌋 ユーザー感知情報の感知件数（互換DTOが読むキー）。
+            ...(kind === 'userquake' && count !== null && count >= 0
+              ? {count: Math.trunc(count)}
+              : {}),
             maxScale:
               maxScaleRaw !== null && maxScaleRaw > 0 ? maxScaleRaw : null,
             // 🌋 観測点別震度と津波区分（分布図・embed・公開DTO用）。

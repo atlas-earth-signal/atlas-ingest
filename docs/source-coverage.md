@@ -74,7 +74,7 @@ permissions.
 | jma-risk | on · public | sediment, flood (tile snapshots), hazard-risk (per-prefecture active set) |
 | soramame | opt-in · internal | air-quality (PM2.5 threshold stations) |
 | ptwc | on · public | tsunami |
-| xroad | on · public | — (observation only, generates no events) |
+| xroad | opt-in · internal | — (observation only, generates no events) |
 | fdma | on · public | fdma-report (headline/link; damage table structured when validated) |
 | mlit-road | opt-in · internal | road-closure |
 | gdacs | on · public | global-alert |
@@ -185,7 +185,19 @@ Matching is conservative by design: a duplicate left standing is
 recoverable, a distinct earthquake merged away is not.
 
 - Kinds never cross (EEW vs the later quake report both deliver),
-  and same-route reports never merge.
+  except a GDACS earthquake alert (`global-alert`, eventType EQ)
+  merging with the quake report of the same earthquake, and
+  same-route reports never merge.
+- Weather/volcano/scheduled telegram kinds (warning, volcano,
+  forecast, outlook, marine-*, weather-info, sediment, flood,
+  tornado, record-rain, linear-rain, typhoon, heat, tide-info,
+  quake-advisory) match by telegram identity instead: same kind,
+  same telegram code + issuing office, non-contradicting region,
+  announced within 15 minutes (3 minutes when a region is unknown).
+  This is what stops jma-xml and dmdss copies of one JMA telegram
+  from delivering twice; quake/eew/tsunami telegrams use the same
+  identity rule with a 3-minute window. Missing code/office/time
+  means no match.
 - A shared upstream event id (JMA EEW EventID across wolfx-ws /
   wolfx-http / dmdata) matches outright, with a time sanity bound.
   This is the EEW fast path: the first relay delivers immediately,
@@ -200,8 +212,9 @@ Delivery: the first-arriving member is primary and delivers;
 other members' transitions are recorded as
 `duplicate-suppressed` decisions and send nothing — unless they
 are material: severity escalation beyond the primary, reviewed/
-final values where the primary is preliminary, or an EEW
-final/cancel the primary has not reported. Display: public
+final values where the primary is preliminary, intensity points or
+a max scale the primary lacks, or an EEW final/cancel the primary
+has not reported. Display: public
 lists/archive/SSE show one representative per incident (route
 priority: domestic official relays first; default-internal routes
 rank below public ones so an incident cannot vanish from the
@@ -214,9 +227,9 @@ Authenticated operators see every member plus
 members).
 
 Known limits: jma-xml quake/tsunami telegrams often lack
-coordinates/magnitude in the feed entry, so they only merge via a
-shared id or not at all (duplicate remains, by design); GDACS
-`global-alert` is a different kind and never merges with quake
+coordinates/magnitude in the feed entry, so they merge via telegram
+identity, a shared id, or not at all (duplicate remains, by
+design); non-earthquake GDACS alerts never merge with quake
 reports; incidents are never merged with each other after the
 fact; a non-primary member's recovery is suppressed like its
 other transitions, so an incident closes for delivery when the
@@ -233,8 +246,13 @@ Design decisions worth recording:
  exceedance raises severity). Normal-state
   title/body/occurredAt are stable across polls — value changes
   land in metadata only and an unchanged re-poll does not advance
-  `updatedAt`. Station/river/system names are absent upstream and
-  stay null. Each poll reads 1/5 of river systems, so the full
+  `updatedAt`. Station/river/system names and the threshold levels
+  (standby / flood-caution / evacuation-judgment / flood-danger /
+  flood-occurrence, as `*LevelM` keys plus the compat
+  `thresholds` object) come from the kawabou station master,
+  fetched gradually (exceedance rivers first, cached); stations
+  whose master has not been fetched yet keep null names/levels —
+  never fabricated. Each poll reads 1/5 of river systems, so the full
   snapshot assembles in about 50 minutes (same as dam). The
   fetched bundle is projected to the fields parse uses, keeping
   raw-payload storage bounded.
@@ -244,8 +262,8 @@ Design decisions worth recording:
   discharging ones), severity `info`, active-set closure per
   river system like river. Quantities are trusted only when
   their quality code is 0; missing values are null, never the
-  placeholder 0. The upstream file carries no dam/river/system
-  names, so those metadata fields are null and the region is the
+  placeholder 0. Dam/river/system names come from the same station
+  master as river (null until fetched); the region is the
   prefecture.
 - **hazard-risk** coexists with the sediment/flood tile events:
   tiles keep positional granularity and expire via `expiresAt`;

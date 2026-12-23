@@ -273,7 +273,9 @@ export class Scheduler {
       const events = sanitizeEvents(parsedEvents);
       const initialSync =
         state.lastSuccessAt === null || !this.syncedSources.has(adapter.id);
-      this.syncedSources.add(adapter.id);
+      // 📥 同期済みにするのは取り込みが最後まで成功した後だけ。
+      // 途中で失敗した初回同期の残りを次回通常配信にすると、
+      // 滞留分の再配信になるためである（下の成功経路で記録）。
       const transitions: IngestResult['transitions'] = [];
       for (const input of events) {
         const {event, transition, incident} = store.upsertEvent(input, now);
@@ -342,6 +344,7 @@ export class Scheduler {
           }
         }
       }
+      this.syncedSources.add(adapter.id);
       try {
         this.opts.onSourceSync?.(adapter.id, initialSync, now);
       } catch (err) {

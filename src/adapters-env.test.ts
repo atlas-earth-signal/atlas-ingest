@@ -376,6 +376,14 @@ describe('kawabou', () => {
       floodCautionLevelM: 3.7,
       standbyLevelM: 2.5,
       floodOccurrenceLevelM: null,
+      // 🌊 互換DTOが読む thresholds 形も同じ基準水位で載る。
+      thresholds: {
+        standby: 2.5,
+        caution: 3.7,
+        refuge: 3.7,
+        danger: 5.24,
+        flood: null,
+      },
     });
     expect(events[1]?.metadata).toMatchObject({
       stationName: null,

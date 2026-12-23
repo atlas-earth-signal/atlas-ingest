@@ -601,6 +601,17 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
               standbyLevelM: masterByStation.get(code)?.standbyLevelM ?? null,
               floodOccurrenceLevelM:
                 masterByStation.get(code)?.floodOccurrenceLevelM ?? null,
+              // 🌊 互換DTOは thresholds.{standby,caution,refuge,danger,
+              // flood} を読む。表示用DTO用の *LevelM キーだけでは
+              // 互換側で基準水位が全て null になるため両形で載せる。
+              thresholds: {
+                standby: masterByStation.get(code)?.standbyLevelM ?? null,
+                caution: masterByStation.get(code)?.floodCautionLevelM ?? null,
+                refuge:
+                  masterByStation.get(code)?.evacuationJudgmentLevelM ?? null,
+                danger: masterByStation.get(code)?.floodDangerLevelM ?? null,
+                flood: masterByStation.get(code)?.floodOccurrenceLevelM ?? null,
+              },
               scopeKey,
             },
           });
