@@ -162,6 +162,138 @@ function mlitCellText(rowHtml: string, cellClass: string): string | null {
   return mlitCellTexts(rowHtml, cellClass)[0] ?? null;
 }
 
+// 🚗 一覧表の見出しは「路線名・通行止箇所・規制開始日時・
+// 規制解除予定日時・規制延長・規制原因」。smt_ud1 は規制種別
+// （通行止／車線規制／片側規制／その他規制の実測値のみ通す）、
+// smt_ud5 は開始日・解除予定日、smt_ud6 は開始時刻・解除予定時刻、
+// smt_ud7 は規制延長、smt_ud8 は規制原因である。方向（上り／下り等）
+// と渋滞長・速度は一覧に無く、方向は詳細ページにのみあるため
+// 詳細ページを一括取得しない方針のまま null とする（捏造しない）。
+const MLIT_RESTRICTION_TYPES = new Set([
+  '通行止',
+  '車線規制',
+  '片側規制',
+  'その他規制',
+]);
+
+// 🛣️ tbody の種別と見出し（高速道路（国交省）／国道／都道府県道）の対応。
+const MLIT_ROAD_CATEGORIES: Record<string, string> = {
+  kousoku: '高速道路',
+  kokudo: '国道',
+  todofuken: '都道府県道',
+};
+
+/**
+ * 🕐 一覧の日付（YYYY/MM/DD）と時刻（HH:MM）を JST の ISO 文字列へ。
+ * 解除予定日が「--/--/--」（未定）の場合は日付として読めず null。
+ */
+function mlitDateTime(
+  date: string | undefined,
+  time: string | undefined,
+): string | null {
+  const dm = date?.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+  if (!dm) return null;
+  const [hh, mm] =
+    time && /^\d{2}:\d{2}$/.test(time) ? time.split(':') : ['00', '00'];
+  return jstIsoOrNull(+dm[1]!, +dm[2]!, +dm[3]!, Number(hh), Number(mm));
+}
+
+/**
+ * 📏 規制延長（smt_ud7、「0.85(km)」「0.85 (km)」形式の実測値）。
+ * 単位は表記どおり km で換算しない。渋滞長ではないため
+ * congestionLengthKm 等の名前にはしない。読めない・範囲外は null。
+ */
+function mlitSectionLengthKm(chunk: string): number | null {
+  const text = mlitCellText(chunk, 'smt_ud7');
+  const m = text?.match(/^(\d+(?:\.\d+)?)\s*\(km\)$/);
+  if (!m) return null;
+  const value = Number(m[1]);
+  return Number.isFinite(value) && value > 0 && value <= 2000 ? value : null;
+}
+
+/**
+ * 🚗 NEXCO RSS は題名・リンク・発表時刻のみで説明文が無い
+ * （実測: item は title/link/author/guid/pubDate のみ）。
+ * 題名に明記された項目だけを、形が確かな場合に限り抽出する。
+ * 路線名は先頭の路線番号（【E48】等）の直後、区間は IC/JCT 等の
+ * 対（⇒・⇔・～）がある場合のみ、原因は「〜に伴う／〜による
+ * 通行止め」「〜工事を行います」の明示形のみ。渋滞長・速度・
+ * 規制延長・開始／終了予定日時は題名に無いため載せない。
+ */
+function nexcoTitleFields(title: string): {
+  roadName: string | null;
+  roadSection: string | null;
+  roadSectionStart: string | null;
+  roadSectionEnd: string | null;
+  roadCause: string | null;
+  roadDirection: string | null;
+  roadRestrictionType: string | null;
+} {
+  const t = title.replace(/　/g, ' ').replace(/\s+/g, ' ').trim();
+  const nameMatch = t.match(
+    /^(?:【[A-Z0-9]+】\s*|[A-Z]\d+[A-Z]?\s+)*([^\s（【]+?(?:自動車道|連絡道路|道路|新道))(?=[\s（]|における|$)/,
+  );
+  const roadName =
+    nameMatch && nameMatch[1]!.length <= 30 ? nameMatch[1]! : null;
+  const directions = [
+    ...t.matchAll(
+      /上り線|下り線|上下線|内・外回り|内外回り|内回り|外回り|両方向/g,
+    ),
+  ].map(m => m[0]);
+  // 💡 入口（内回り）・出口（外回り）のように両方明記された場合のみ
+  // 内外回りとし、それ以外は最初に明記された方向だけを採る
+  // （複数路線の題名で後段の方向を混ぜない）。
+  const roadDirection =
+    directions.includes('内回り') && directions.includes('外回り')
+      ? '内外回り'
+      : (directions[0] ?? null);
+  const sectionMatch = t.match(
+    /([^\s、・⇒⇔～~【】（）]+?\s?(?:スマートIC|IC|JCT|PA|SA))\s*(?:⇒|⇔|～|~)\s*([^\s、・⇒⇔～~【】（）]+?\s?(?:スマートIC|IC|JCT|PA|SA|料金所))/,
+  );
+  let roadSectionStart: string | null = null;
+  let roadSectionEnd: string | null = null;
+  if (sectionMatch) {
+    const start = sectionMatch[1]!.replace(/\s/g, '');
+    const end = sectionMatch[2]!.replace(/\s/g, '');
+    if (
+      start.length <= 30 &&
+      end.length <= 30 &&
+      !/[線回り方向]/.test(start) &&
+      !/[線回り方向]/.test(end)
+    ) {
+      roadSectionStart = start;
+      roadSectionEnd = end;
+    }
+  }
+  const typeMatch = t.match(
+    /(?:緊急夜間|緊急|夜間)?(?:通行止め|ランプ閉鎖|IC閉鎖|閉鎖)/,
+  );
+  let roadCause: string | null = null;
+  for (const pattern of [
+    /([^\s（【～]{2,30}?)に伴う(?:夜間)?通行止め/,
+    /^(?:（第\d+報）\s*)?([^\s（【～]{2,30}?)による通行止め/,
+    /～([^\s～]{2,30}?工事)を行います～/,
+  ]) {
+    const m = t.match(pattern);
+    if (m) {
+      roadCause = m[1]!;
+      break;
+    }
+  }
+  return {
+    roadName,
+    roadSection:
+      roadSectionStart && roadSectionEnd
+        ? `${roadSectionStart}～${roadSectionEnd}`
+        : null,
+    roadSectionStart,
+    roadSectionEnd,
+    roadCause,
+    roadDirection,
+    roadRestrictionType: typeMatch ? typeMatch[0] : null,
+  };
+}
+
 /**
  * 🚨 MLIT 道路情報提供システムの地域別通行止めリスト（10ページ）と
  * NEXCO 東日本（ドラぷら）RSS。通行止めなしは正当なゼロである。
@@ -266,6 +398,7 @@ function parseMlitRoad(raw: string): {
     let pageRecognized = false;
     for (const m of [...html.matchAll(MLIT_TBODY_RE)].slice(0, 200)) {
       pageRecognized = true;
+      const roadCategory = MLIT_ROAD_CATEGORIES[m[1]!] ?? null;
       const prefCode = m[3]!;
       const body = m[4]!;
       const prefIdx = parseInt(prefCode, 10) - 1;
@@ -290,22 +423,20 @@ function parseMlitRoad(raw: string): {
           start && end && start !== end ? `${start}～${end}` : (start ?? end)!;
         const dates = mlitCellTexts(chunk, 'smt_ud5');
         const times = mlitCellTexts(chunk, 'smt_ud6');
-        let started: string | null = null;
-        const dateMatch = dates[0]?.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
-        if (dateMatch) {
-          const [hh, mm] =
-            times[0] && /^\d{2}:\d{2}$/.test(times[0])
-              ? times[0].split(':')
-              : ['00', '00'];
-          started = jstIsoOrNull(
-            +dateMatch[1]!,
-            +dateMatch[2]!,
-            +dateMatch[3]!,
-            Number(hh),
-            Number(mm),
-          );
-        }
+        const started = mlitDateTime(dates[0], times[0]);
+        // 🕐 規制解除予定日時。未定（--/--/--）や開始より前になる
+        // 値は信用せず null とする。
+        const scheduledEndRaw = mlitDateTime(dates[1], times[1]);
+        const restrictionScheduledEndAt =
+          scheduledEndRaw && (!started || scheduledEndRaw >= started)
+            ? scheduledEndRaw
+            : null;
         const cause = capText(mlitCellText(chunk, 'smt_ud8') ?? '', 100);
+        const restrictionTypeRaw = mlitCellText(chunk, 'smt_ud1');
+        const roadRestrictionType =
+          restrictionTypeRaw && MLIT_RESTRICTION_TYPES.has(restrictionTypeRaw)
+            ? restrictionTypeRaw
+            : null;
         const externalId = `mlit-${region}-${prefecture}-${roadName}-${section}`;
         if (seenExternalIds.has(externalId)) return;
         seenExternalIds.add(externalId);
@@ -317,9 +448,22 @@ function parseMlitRoad(raw: string): {
           body: `${prefecture}の${roadName}（${section}）は${cause ? `${cause}のため` : ''}通行止めです。規制期間と迂回路は道路情報で確認してください。`,
           region: prefecture,
           occurredAt: started,
+          // 🚗 表示用DTOが読む road* キーと、従来の section/cause の
+          // 両形で載せる。roadDirection は一覧に無いため null、
+          // 渋滞長・速度は元データに無くキー自体を作らない。
           metadata: {
             prefecture,
             roadName,
+            roadSection: section,
+            roadSectionStart: start,
+            roadSectionEnd: end,
+            roadCause: cause || null,
+            roadDirection: null,
+            roadRestrictionType,
+            roadCategory,
+            roadSectionLengthKm: mlitSectionLengthKm(chunk),
+            restrictionStartedAt: started,
+            restrictionScheduledEndAt,
             section,
             cause,
             source: 'mlit',
@@ -359,6 +503,7 @@ function parseMlitRoad(raw: string): {
       const externalId = link || `nexco-${title}`;
       if (seenExternalIds.has(externalId)) continue;
       seenExternalIds.add(externalId);
+      const titleFields = nexcoTitleFields(title);
       items.push({
         sourceId: 'mlit-road',
         externalId,
@@ -371,7 +516,23 @@ function parseMlitRoad(raw: string): {
           : new Date(parsedDate).toISOString(),
         // 💡 RSS はローリングウィンドウ。このスコープが対象になることは
         // 決してないため、NEXCO 項目はフィードからの不在では閉じない。
-        metadata: {source: 'nexco-east', link, scopeKey: 'nexco-east'},
+        // 🚗 MLIT 分と同じ road* キー形にし、題名から確かに読める
+        // 項目だけを入れ、無い項目（都道府県・道路種別・規制延長・
+        // 開始／解除予定日時）は null とする。発表時刻は開始時刻
+        // ではないため restrictionStartedAt には入れない。
+        metadata: {
+          prefecture: null,
+          ...titleFields,
+          roadCategory: null,
+          roadSectionLengthKm: null,
+          restrictionStartedAt: null,
+          restrictionScheduledEndAt: null,
+          section: titleFields.roadSection,
+          cause: titleFields.roadCause,
+          source: 'nexco-east',
+          link,
+          scopeKey: 'nexco-east',
+        },
       });
     }
   }

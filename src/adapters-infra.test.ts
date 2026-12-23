@@ -839,4 +839,142 @@ describe('mlit-road', () => {
       ),
     ).toThrow(SourceFormatError);
   });
+
+  // 🚗 実ページの2行1組構造（1行目: 種別・路線名・始点・開始日・
+  // 解除予定日・規制延長・原因、2行目: 終点・開始時刻・解除予定時刻）。
+  const realisticPage =
+    '<tbody id="todofukenTable01">' +
+    '<tr class="roadClosed"><td id="tukoKiseiDetailabc" class="smt_ud1 ">' +
+    '<div>通行止</div></td>' +
+    '<td class="smt_ud2"><span class="strFull">道道3号 札幌夕張線</span></td>' +
+    '<td class="smt_ud3">始：栗山町字大井分</td>' +
+    '<td class="smt_ud5">2026/09/03</td><td class="smt_ud5">2026/12/25</td>' +
+    '<td class="smt_ud7">0.85(km)</td><td class="smt_ud8">その他</td></tr>' +
+    '<tr class="roadClosed"><td class="smt_ud4">終：栗山町字旭台</td>' +
+    '<td class="smt_ud6">09:00</td><td class="smt_ud6">17:00</td>' +
+    '<td class="smt_ud9"></td></tr></tbody>';
+
+  test('MLIT structured road metadata (real list shape)', () => {
+    const [item] = mlitRoadAdapter.parse(
+      JSON.stringify({pages: [{region: '81', html: realisticPage}], rss: null}),
+    );
+    expect(item?.metadata).toMatchObject({
+      prefecture: '北海道',
+      roadName: '道道3号 札幌夕張線',
+      roadSection: '栗山町字大井分～栗山町字旭台',
+      roadSectionStart: '栗山町字大井分',
+      roadSectionEnd: '栗山町字旭台',
+      roadCause: 'その他',
+      // 💡 方向は一覧に無い（詳細ページのみ）ため null。
+      roadDirection: null,
+      roadRestrictionType: '通行止',
+      roadCategory: '都道府県道',
+      // 📏 規制延長は km 表記そのまま（換算なし、渋滞長ではない）。
+      roadSectionLengthKm: 0.85,
+      restrictionStartedAt: '2026-09-03T09:00:00+09:00',
+      restrictionScheduledEndAt: '2026-12-25T17:00:00+09:00',
+      section: '栗山町字大井分～栗山町字旭台',
+      cause: 'その他',
+      source: 'mlit',
+      scopeKey: 'mlit:81',
+    });
+    // 💡 渋滞長・速度は元データに無いためキー自体を作らない。
+    expect(item?.metadata).not.toHaveProperty('congestionLengthKm');
+    expect(item?.metadata).not.toHaveProperty('averageSpeedKmh');
+  });
+
+  test('MLIT undecided end / unreadable length / unknown type stay null', () => {
+    const page = realisticPage
+      .replace('2026/12/25', '--/--/--')
+      .replace('0.85(km)', '不明')
+      .replace('<div>通行止</div>', '<div>何らかの規制</div>');
+    const [item] = mlitRoadAdapter.parse(
+      JSON.stringify({pages: [{region: '81', html: page}], rss: null}),
+    );
+    expect(item?.metadata?.restrictionScheduledEndAt).toBeNull();
+    expect(item?.metadata?.roadSectionLengthKm).toBeNull();
+    expect(item?.metadata?.roadRestrictionType).toBeNull();
+    // 🕐 解除予定が開始より前になる値は信用しない。
+    const backwards = realisticPage.replace('2026/12/25', '2026/09/01');
+    const [item2] = mlitRoadAdapter.parse(
+      JSON.stringify({pages: [{region: '81', html: backwards}], rss: null}),
+    );
+    expect(item2?.metadata?.restrictionScheduledEndAt).toBeNull();
+  });
+
+  test('NEXCO title fields extracted only when explicitly stated', () => {
+    const item = (title: string, id: number) =>
+      `<item><title>${title}</title>` +
+      `<link>https://example.invalid/${id}</link>` +
+      '<pubDate>Mon, 21 Dec 2026 15:42:53 +0900</pubDate></item>';
+    const rssTitles =
+      '<rss><channel>' +
+      item(
+        '【E48】山形自動車道　上り線　月山IC⇒西川IC　緊急通行止めのお知らせ',
+        1,
+      ) +
+      item(
+        '【C4】首都圏中央連絡自動車道（内・外回り）茂原北IC⇔茂原長南IC間　事故捜査に伴う夜間通行止めのお知らせ',
+        2,
+      ) +
+      item('大雪による通行止めのお知らせ（12月3日18時00分発表）', 3) +
+      item(
+        '【C4】首都圏中央連絡自動車道　桶川北本IC・入口（内回り）ランプ　および出口（外回り）ランプ閉鎖のお知らせ',
+        4,
+      ) +
+      item(
+        '【E6】常磐自動車道 下り線 日立南太田IC⇒日立北IC 緊急夜間通行止めのお知らせ ～舗装補修工事を行います～',
+        5,
+      ) +
+      '</channel></rss>';
+    const items = mlitRoadAdapter.parse(
+      JSON.stringify({pages: [], rss: rssTitles}),
+    );
+    expect(items.length).toBe(5);
+    expect(items[0]?.metadata).toMatchObject({
+      roadName: '山形自動車道',
+      roadSection: '月山IC～西川IC',
+      roadSectionStart: '月山IC',
+      roadSectionEnd: '西川IC',
+      roadCause: null,
+      roadDirection: '上り線',
+      roadRestrictionType: '緊急通行止め',
+      roadCategory: null,
+      roadSectionLengthKm: null,
+      restrictionStartedAt: null,
+      restrictionScheduledEndAt: null,
+      section: '月山IC～西川IC',
+      cause: null,
+      source: 'nexco-east',
+    });
+    expect(items[1]?.metadata).toMatchObject({
+      roadName: '首都圏中央連絡自動車道',
+      roadSection: '茂原北IC～茂原長南IC',
+      roadCause: '事故捜査',
+      roadDirection: '内・外回り',
+      roadRestrictionType: '夜間通行止め',
+    });
+    // 💡 路線名・区間が題名に無いものは null のまま（推測しない）。
+    expect(items[2]?.metadata).toMatchObject({
+      roadName: null,
+      roadSection: null,
+      roadCause: '大雪',
+      roadDirection: null,
+      roadRestrictionType: '通行止め',
+    });
+    expect(items[3]?.metadata).toMatchObject({
+      roadName: '首都圏中央連絡自動車道',
+      roadSection: null,
+      roadDirection: '内外回り',
+      roadRestrictionType: 'ランプ閉鎖',
+    });
+    expect(items[4]?.metadata).toMatchObject({
+      roadName: '常磐自動車道',
+      roadSection: '日立南太田IC～日立北IC',
+      roadCause: '舗装補修工事',
+      roadDirection: '下り線',
+    });
+    expect(items[0]?.metadata).not.toHaveProperty('congestionLengthKm');
+    expect(items[0]?.metadata).not.toHaveProperty('averageSpeedKmh');
+  });
 });

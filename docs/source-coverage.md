@@ -314,7 +314,20 @@ Design decisions worth recording:
   anomalies. xroad redistribution terms are also unconfirmed
   (observation-only today), and derived events would redistribute
   that data. Revisit only after baseline construction,
- false-alarm evaluation, and terms clarification.
+ false-alarm evaluation, and terms clarification. The xROAD
+  payload itself carries only direction/vehicle-class traffic
+  volume (vehicles per 5 minutes) with quality flags — no speed,
+  congestion length, road name, section, or cause — so no
+  `congestionLengthKm` / `averageSpeedKmh`-style keys exist to
+  emit. The traffic events that do exist, `road-closure`
+  (mlit-road), carry structured `roadName` / `roadSection` /
+  `roadSectionStart` / `roadSectionEnd` / `roadCause` /
+  `roadDirection` / `roadRestrictionType` / `roadCategory` /
+  `roadSectionLengthKm` (the restriction length in km, not a
+  congestion length) / `restrictionStartedAt` /
+  `restrictionScheduledEndAt` metadata, with explicit nulls where
+  a source does not state a field (MLIT list: no direction;
+  NEXCO RSS: title-only, so no category, length, or schedule).
 - **Multi-model forecast comparison** (e.g. JMA vs overseas
   models) — not an event kind; would be a snapshot API, not an
   adapter. The nationwide per-prefecture `forecast`/`outlook`

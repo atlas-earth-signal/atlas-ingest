@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Expose structured road-closure metadata (`roadName` / `roadSection`
+  / `roadSectionStart` / `roadSectionEnd` / `roadCause` /
+  `roadDirection` / `roadRestrictionType` / `roadCategory` /
+  `roadSectionLengthKm` / `restrictionStartedAt` /
+  `restrictionScheduledEndAt`, plus the legacy `section` / `cause`
+  mirrors) from the MLIT restriction list and, where the title states
+  them explicitly, the NEXCO East RSS. Congestion length and speed
+  are absent upstream (JARTIC xROAD carries traffic volume only and
+  generates no events), so no such keys are emitted.
 - Expose volcano level / long-period class and typhoon parameters
   (name, number, central pressure, max wind/gust) plus river station
   names and threshold levels in event metadata, in both the display
