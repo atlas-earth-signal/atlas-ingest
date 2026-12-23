@@ -18,6 +18,10 @@ export interface TyphoonInfo {
    */
   typhoonName: string | null;
   /**
+   * 🌀 台風の英字名（互換DTOの englishName 用）。無ければ null。
+   */
+  englishName: string | null;
+  /**
    * 🌀 台風の号数（1〜99）。
    */
   typhoonNumber: number | null;
@@ -39,6 +43,7 @@ export interface TyphoonInfo {
 
 const EMPTY: TyphoonInfo = {
   typhoonName: null,
+  englishName: null,
   typhoonNumber: null,
   centralPressureHpa: null,
   maxWindSpeedMs: null,
@@ -54,6 +59,7 @@ export function hasTyphoonInfo(info: TyphoonInfo | null): info is TyphoonInfo {
   return (
     info !== null &&
     (info.typhoonName !== null ||
+      info.englishName !== null ||
       info.typhoonNumber !== null ||
       info.centralPressureHpa !== null ||
       info.maxWindSpeedMs !== null ||
@@ -74,6 +80,7 @@ export function typhoonMetadata(
     ...(info.typhoonName !== null
       ? {typhoonName: info.typhoonName, name: info.typhoonName}
       : {}),
+    ...(info.englishName !== null ? {englishName: info.englishName} : {}),
     ...(info.typhoonNumber !== null
       ? {typhoonNumber: info.typhoonNumber, number: String(info.typhoonNumber)}
       : {}),
@@ -100,6 +107,7 @@ export function mergeTyphoonInfo(
   if (!fallback) return primary;
   const merged: TyphoonInfo = {
     typhoonName: primary.typhoonName ?? fallback.typhoonName,
+    englishName: primary.englishName ?? fallback.englishName,
     typhoonNumber: primary.typhoonNumber ?? fallback.typhoonNumber,
     centralPressureHpa:
       primary.centralPressureHpa ?? fallback.centralPressureHpa,
@@ -248,6 +256,7 @@ export function parseTyphoonXml(xml: string): TyphoonInfo | null {
     typhoonName:
       nameOrNull(namePart ? tagText(namePart, 'NameKana') : null) ??
       nameOrNull(namePart ? tagText(namePart, 'Name') : null),
+    englishName: nameOrNull(namePart ? tagText(namePart, 'Name') : null),
     typhoonNumber: numberOrNull(namePart ? tagText(namePart, 'Number') : null),
     centralPressureHpa: analysis
       ? pressureOrNull(typedNumber(analysis, 'Pressure', '中心気圧', 'hPa'))
@@ -312,6 +321,8 @@ export function validateTyphoonInfo(value: unknown): TyphoonInfo | null {
   const info: TyphoonInfo = {
     typhoonName:
       typeof v.typhoonName === 'string' ? nameOrNull(v.typhoonName) : null,
+    englishName:
+      typeof v.englishName === 'string' ? nameOrNull(v.englishName) : null,
     typhoonNumber: numInRange(
       typeof v.typhoonNumber === 'number' ? v.typhoonNumber : null,
       1,
