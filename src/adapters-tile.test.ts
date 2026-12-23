@@ -635,6 +635,7 @@ describe('dmdss message conversion', () => {
       <Area><Name>岩手県沿岸北部</Name><Code>210</Code>
         <Category><Kind><Name>緊急地震速報（予報）</Name></Kind></Category>
         <ForecastInt><From>2</From><To>2</To></ForecastInt>
+        <ForecastLgInt><From>1</From><To>2</To></ForecastLgInt>
         <ArrivalTime>2026-12-14T01:54:10+09:00</ArrivalTime>
       </Area>
       <Area><Name>岩手県沿岸南部</Name><Code>211</Code>
@@ -686,8 +687,8 @@ describe('dmdss message conversion', () => {
         name: '岩手県沿岸北部',
         scale: 20,
         scaleTo: 20,
-        lgFrom: null,
-        lgTo: null,
+        lgFrom: 1,
+        lgTo: 2,
       },
       {
         pref: '岩手県',
@@ -698,6 +699,7 @@ describe('dmdss message conversion', () => {
         lgTo: null,
       },
     ]);
+    expect(vxse44?.metadata?.longPeriodClass).toBe(2);
     expect(vxse44?.metadata?.areaArrivals).toEqual([
       {pref: '岩手県', arrivalTime: '2026-12-13T16:54:10.000Z'},
     ]);

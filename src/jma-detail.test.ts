@@ -111,6 +111,7 @@ describe('jma detail XML', () => {
       d,
     );
     expect(e.metadata?.level).toBe(3);
+    expect(e.metadata?.volcanoLevel).toBe(3);
     expect(e.latitude).toBeCloseTo(31.58, 2);
     expect(e.body).toContain('降灰が予想されます');
   });

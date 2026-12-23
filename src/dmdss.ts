@@ -1110,6 +1110,14 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
     kind === 'eew' &&
     (fields.forecastAreas.some(a => a.isWarn) ||
       (fields.title ?? '').includes('警報'));
+  // 🌋 長周期地震動階級は区域別予想の最大値（表示アイコン用）。
+  const longPeriodClass = fields.forecastAreas.reduce<number | null>(
+    (best, area) => {
+      const value = area.lgTo ?? area.lgFrom;
+      return value !== null && (best === null || value > best) ? value : best;
+    },
+    null,
+  );
   /* 🌋 EEWと地震情報（VXSE51/52/53）はEventIDで系列を束ね、
      報・段階ごとに別行を作らない。同一EventIDの続報は同じ行の
      更新として配信され、利用側は1投稿の編集追従になる。従来は
@@ -1247,6 +1255,7 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
               ? (INTENSITY_CODE[fields.forecastMaxFrom] ?? null)
               : null,
             warnAreas: warnPrefs,
+            ...(longPeriodClass !== null ? {longPeriodClass} : {}),
             announcedAt,
             ...(fields.forecastAreas.length
               ? {

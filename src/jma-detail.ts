@@ -546,7 +546,9 @@ export function applyJmaDetail(
     ...(detail.tempMax !== null ? {tempMax: detail.tempMax} : {}),
     ...(detail.volcanoLevel !== null
       ? {
+          // 🌋 levelは既存カード・互換DTO用、volcanoLevelは表示用DTO用。
           level: detail.volcanoLevel,
+          volcanoLevel: detail.volcanoLevel,
           volcanoLevelLabel: detail.volcanoLevelLabel,
         }
       : {}),
