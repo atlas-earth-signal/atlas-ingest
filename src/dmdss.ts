@@ -28,6 +28,8 @@ import {
   parseTsunamiAnnouncementIdentity,
   parseTsunamiDetail,
 } from './tsunami.ts';
+import {parseTyphoonXml, typhoonMetadata} from './typhoon.ts';
+import type {TyphoonInfo} from './typhoon.ts';
 
 /**
  * 🔌 dmdata.jp（dmdss）ソケット作成と電文変換。チケット URL と
@@ -587,6 +589,10 @@ interface TelegramFields {
    */
   forecastAreas: DmdssForecastArea[];
   /**
+   * 🌀 台風の諸元（VPTW実況の構造化要素、VPTI平文の定型句抽出）。
+   */
+  typhoon: TyphoonInfo | null;
+  /**
    * 🌋 最大予想震度の下限表記（Forecast直下のForecastInt/From）。
    */
   forecastMaxFrom: string | null;
@@ -694,6 +700,7 @@ function parseTelegramXml(xml: string): TelegramFields {
     targetDateTime: isoOrNullText(xmlFirstText(xml, 'TargetDateTime')),
     forecastAreas: forecast.areas,
     forecastMaxFrom: forecast.maxFrom,
+    typhoon: parseTyphoonXml(xml),
   };
 }
 
@@ -742,8 +749,10 @@ const KIND_BY_CODE_PREFIX: readonly [string, Kind][] = [
   ['VXKO', 'record-rain'],
   // 💡 熱中症警戒アラート
   ['VPFT', 'heat'],
-  // 🌦️ 台風解析・予報情報
+  // 🌦️ 全般台風情報
   ['VPTI', 'typhoon'],
+  // 🌀 台風解析・予報情報（構造化された実況・予報）
+  ['VPTW', 'typhoon'],
   // 🌦️ 府県天気予報
   ['VPFD', 'forecast'],
   // 🌦️ 週間天気予報
@@ -1032,6 +1041,7 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
     targetDateTime: null,
     forecastAreas: [],
     forecastMaxFrom: null,
+    typhoon: null,
   };
   if (trimmed.startsWith('<')) {
     fields = parseTelegramXml(bodyText);
@@ -1218,8 +1228,13 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
     state,
     magnitude: fields.magnitude,
     depthKm: fields.depthKm,
-    latitude: fields.latitude,
-    longitude: fields.longitude,
+    // 🌀 台風の中心位置（実況）は震源座標要素とは別形式のため補う。
+    latitude:
+      fields.latitude ??
+      (kind === 'typhoon' ? (fields.typhoon?.latitude ?? null) : null),
+    longitude:
+      fields.longitude ??
+      (kind === 'typhoon' ? (fields.typhoon?.longitude ?? null) : null),
     /* 🌋 発生時刻はOriginTime、無ければTargetDateTime（震度速報
        VXSE51はOriginTimeを持たず、TargetDateTimeが発生時刻）。
        従来は発表時刻に落ち、p2pの発生時刻と2分ずれて同一地震と
@@ -1277,6 +1292,8 @@ export function dmdssDataMessageToEvent(message: unknown): EventInput | null {
       ...(fields.intensityPoints.length
         ? {intensityPoints: fields.intensityPoints}
         : {}),
+      // 🌀 台風諸元は台風イベントにだけ載せる。
+      ...(kind === 'typhoon' ? typhoonMetadata(fields.typhoon) : {}),
       tsunamiStatus: tsunamiStatusFromComment(fields.tsunamiComment),
       // 🌦️ 予報区ごとの警報レベル・予想高さ・到達時刻と、新電文の
       // 市町村名・補足説明（互換DTOの areas / grade へ直結）。

@@ -36,6 +36,7 @@ import {
   validateTsunamiDetail,
 } from './tsunami.ts';
 import type {TsunamiDetail} from './tsunami.ts';
+import {extractTyphoonFromText, typhoonMetadata} from './typhoon.ts';
 
 /**
  * 🌦️ 気象庁アダプタ（東京地方予報と防災情報 XML フィード）。
@@ -440,6 +441,11 @@ export function parseJmaXmlFeed(raw: string, feedName: string): EventInput[] {
             ? 'preliminary'
             : null,
         sourceUpdatedAt: normalizeJstTimestamp(xmlTagText(block, 'updated')),
+        // 🌀 Atom見出しに明記された台風諸元（号数・定型句）。
+        // 詳細XML取得時は構造化要素の値で上書きされる。
+        ...(kind === 'typhoon'
+          ? typhoonMetadata(extractTyphoonFromText(`${title} ${content ?? ''}`))
+          : {}),
       },
     };
     if (tsunamiPairKey) {

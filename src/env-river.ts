@@ -3,6 +3,8 @@ import {fetchText, num, parseJson, SourceFormatError} from './adapter.ts';
 import type {FetchContext, SourceAdapter} from './adapter.ts';
 import {
   arr,
+  BoundedCache,
+  capText,
   jstIsoOrNull,
   mapLimit,
   numInRange,
@@ -161,6 +163,114 @@ function slimKawabouTm(tm: Obj): Obj {
   };
 }
 
+/*
+ * 📁 観測所マスタ（名称・基準水位）。tm ファイルはコードと現在値
+ * しか持たないが、河川別の観測所一覧
+ * （obslist/obs/rvrlist/{rvrCd}.json）の obsStg が観測所名と
+ * 基準水位（rsrvStg=水防団待機、warnStg=氾濫注意、
+ * spclWarnStg=避難判断（旧・特別警戒）、dngStg=氾濫危険、
+ * fldStg=氾濫発生）を持ち、水系別の河川一覧
+ * （obslist/idx/rsys/rsys/{rsysCd}.json）が水系名・河川名を持つ
+ * （2026-12-23 実確認）。河川数は全国で万単位のため全件を毎回
+ * 取得せず、超過中の河川を優先しつつ1回の取得上限内で未取得分を
+ * 少しずつ温め、モジュール内キャッシュ（72時間）で再利用する。
+ * マスタが無い観測所は名称・基準水位とも null のまま（捏造しない）。
+ */
+interface KawabouStationMaster {
+  stationName: string | null;
+  riverName: string | null;
+  systemName: string | null;
+  floodDangerLevelM: number | null;
+  evacuationJudgmentLevelM: number | null;
+  floodCautionLevelM: number | null;
+  standbyLevelM: number | null;
+  floodOccurrenceLevelM: number | null;
+}
+const KAWABOU_MASTER_TTL_MS = 72 * 3_600_000;
+const KAWABOU_MASTER_NEGATIVE_TTL_MS = 6 * 3_600_000;
+const KAWABOU_MASTER_FETCH_CAP = 240;
+const kawabouRiverMasterCache = new BoundedCache<{
+  storedAt: number;
+  ok: boolean;
+  stations: Map<string, KawabouStationMaster>;
+}>(8192);
+const kawabouSystemIndexCache = new BoundedCache<{
+  storedAt: number;
+  ok: boolean;
+  systemName: string | null;
+  riverNames: Map<string, string>;
+}>(2048);
+
+// 💡 マスタ名称は空でない短い文字列だけを受け付ける。
+function masterName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = capText(value.trim(), 100);
+  return text ? text : null;
+}
+
+// 💡 基準水位は現在水位と同じ範囲の有限数だけを受け付ける。
+function masterLevel(value: unknown): number | null {
+  return numInRange(num(value), -100, 1000);
+}
+
+// 📁 河川別観測所一覧を、観測所コード→名称・基準水位へ射影する。
+function slimKawabouObsMaster(
+  obs: Obj,
+  riverName: string | null,
+  systemName: string | null,
+): Map<string, KawabouStationMaster> {
+  const out = new Map<string, KawabouStationMaster>();
+  const obsList = obj(obs.obsList);
+  const base = {
+    riverName,
+    systemName,
+    floodDangerLevelM: null,
+    evacuationJudgmentLevelM: null,
+    floodCautionLevelM: null,
+    standbyLevelM: null,
+    floodOccurrenceLevelM: null,
+  };
+  for (const raw of arr(obsList.obsStg).slice(0, 5000)) {
+    const e = obj(raw);
+    const code = validStationCd(e.obsFcd);
+    if (!code || out.has(code)) continue;
+    out.set(code, {
+      ...base,
+      stationName: masterName(e.obsNm),
+      floodDangerLevelM: masterLevel(e.dngStg),
+      evacuationJudgmentLevelM: masterLevel(e.spclWarnStg),
+      floodCautionLevelM: masterLevel(e.warnStg),
+      standbyLevelM: masterLevel(e.rsrvStg),
+      floodOccurrenceLevelM: masterLevel(e.fldStg),
+    });
+  }
+  for (const listName of ['obsRn', 'obsDam']) {
+    for (const raw of arr(obsList[listName]).slice(0, 5000)) {
+      const e = obj(raw);
+      const code = validStationCd(e.obsFcd);
+      if (!code || out.has(code)) continue;
+      out.set(code, {...base, stationName: masterName(e.obsNm)});
+    }
+  }
+  return out;
+}
+
+// 📁 バンドル内のマスタ（生ペイロード再処理でも来る）を検証する。
+function parseStationMaster(raw: unknown): KawabouStationMaster | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const e = obj(raw);
+  return {
+    stationName: masterName(e.stationName),
+    riverName: masterName(e.riverName),
+    systemName: masterName(e.systemName),
+    floodDangerLevelM: masterLevel(e.floodDangerLevelM),
+    evacuationJudgmentLevelM: masterLevel(e.evacuationJudgmentLevelM),
+    floodCautionLevelM: masterLevel(e.floodCautionLevelM),
+    standbyLevelM: masterLevel(e.standbyLevelM),
+    floodOccurrenceLevelM: masterLevel(e.floodOccurrenceLevelM),
+  };
+}
+
 /**
  * 🌦️ 川の防災情報のアダプタ。水位・雨量・ダムを水系単位で巡回する。
  */
@@ -253,10 +363,139 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         `水系別現在値 ${failedSystems}/${targets.length} 件を取得できませんでした`,
       );
     }
+    /*
+     * 📁 観測所マスタの補完。対象シャードに現れた河川のうち、
+     * 超過中（stgOvlvl>=10）の観測所を含む河川を最優先し、
+     * 残りは未取得・期限切れ分を上限内で少しずつ温める。
+     * マスタ取得の失敗は現在値の取得を壊さない（名称・基準水位が
+     * null のままになるだけ）。
+     */
+    const nowMs = ctx.now.getTime();
+    interface RiverNeed {
+      rsysCd: string;
+      riverCd: string;
+      exceeding: boolean;
+      stationCds: string[];
+    }
+    const riverNeeds = new Map<string, RiverNeed>();
+    for (const system of systems) {
+      for (const rawRvr of arr(obj(system.tm).rvrInfo).slice(0, 500)) {
+        const rvr = obj(rawRvr);
+        const riverCd = validRsysCd(rvr.rvrCd);
+        if (!riverCd) continue;
+        const tmList = obj(rvr.tmList);
+        const stationCds: string[] = [];
+        let exceeding = false;
+        for (const rawEntry of arr(tmList.tmStg).slice(0, 5000)) {
+          const e = obj(rawEntry);
+          const code = validStationCd(e.obsFcd);
+          if (code) stationCds.push(code);
+          const ccd = e.stgCcd;
+          const missing =
+            ccd === null ||
+            ccd === undefined ||
+            (typeof ccd === 'number' && ccd >= 128);
+          if (!missing && (numInRange(num(e.stgOvlvl), 0, 100) ?? 0) >= 10) {
+            exceeding = true;
+          }
+        }
+        for (const listName of ['tmRn', 'tmDam']) {
+          for (const rawEntry of arr(tmList[listName]).slice(0, 5000)) {
+            const code = validStationCd(obj(rawEntry).obsFcd);
+            if (code) stationCds.push(code);
+          }
+        }
+        if (!stationCds.length) continue;
+        const prev = riverNeeds.get(riverCd);
+        if (prev) {
+          prev.exceeding = prev.exceeding || exceeding;
+          prev.stationCds.push(...stationCds);
+        } else {
+          riverNeeds.set(riverCd, {
+            rsysCd: system.rsys_cd,
+            riverCd,
+            exceeding,
+            stationCds,
+          });
+        }
+      }
+    }
+    const masterFresh = (riverCd: string): boolean => {
+      const ent = kawabouRiverMasterCache.get(riverCd);
+      if (!ent) return false;
+      const ttl = ent.ok
+        ? KAWABOU_MASTER_TTL_MS
+        : KAWABOU_MASTER_NEGATIVE_TTL_MS;
+      return nowMs - ent.storedAt < ttl;
+    };
+    const toFetch = [...riverNeeds.values()]
+      .filter(need => !masterFresh(need.riverCd))
+      .sort((a, b) => Number(b.exceeding) - Number(a.exceeding))
+      .slice(0, KAWABOU_MASTER_FETCH_CAP);
+    if (toFetch.length) {
+      // 📁 河川名・水系名は水系別索引から。対象水系分だけ取得する。
+      const systemCds = [...new Set(toFetch.map(need => need.rsysCd))];
+      await mapLimit(systemCds, 8, async rsysCd => {
+        const ent = kawabouSystemIndexCache.get(rsysCd);
+        const ttl = ent?.ok
+          ? KAWABOU_MASTER_TTL_MS
+          : KAWABOU_MASTER_NEGATIVE_TTL_MS;
+        if (ent && nowMs - ent.storedAt < ttl) return;
+        const idx = await fetchJsonOrNull(
+          `${KAWABOU_FILES}/obslist/idx/rsys/rsys/${rsysCd}.json`,
+        );
+        const riverNames = new Map<string, string>();
+        for (const rawInfo of arr(idx?.rvrInfo).slice(0, 5000)) {
+          const info = obj(rawInfo);
+          const cd = validRsysCd(info.rvrCd);
+          const name = masterName(info.rvrNm);
+          if (cd && name) riverNames.set(cd, name);
+        }
+        kawabouSystemIndexCache.set(rsysCd, {
+          storedAt: nowMs,
+          ok: idx !== null,
+          systemName: masterName(idx?.rsysNm),
+          riverNames,
+        });
+      });
+      await mapLimit(toFetch, 8, async need => {
+        const obs = await fetchJsonOrNull(
+          `${KAWABOU_FILES}/obslist/obs/rvrlist/${need.riverCd}.json`,
+        );
+        const sysIdx = kawabouSystemIndexCache.get(need.rsysCd);
+        kawabouRiverMasterCache.set(need.riverCd, {
+          storedAt: nowMs,
+          ok: obs !== null,
+          stations: obs
+            ? slimKawabouObsMaster(
+                obs,
+                sysIdx?.riverNames.get(need.riverCd) ?? null,
+                sysIdx?.systemName ?? null,
+              )
+            : new Map(),
+        });
+      });
+    }
+    // 📁 現在値に現れた観測所分だけをバンドルへ載せる。
+    const enrichedSystems = systems.map(system => {
+      const master: Record<string, KawabouStationMaster> = {};
+      for (const rawRvr of arr(obj(system.tm).rvrInfo).slice(0, 500)) {
+        const riverCd = validRsysCd(obj(rawRvr).rvrCd);
+        if (!riverCd) continue;
+        const need = riverNeeds.get(riverCd);
+        const ent = kawabouRiverMasterCache.get(riverCd);
+        if (!need || !ent?.ok) continue;
+        for (const code of need.stationCds) {
+          const station = ent.stations.get(code);
+          if (station && !(code in master)) master[code] = station;
+        }
+      }
+      return {...system, master};
+    });
     return {
       body: JSON.stringify({
         crnt_obs_time: crntObsTime,
-        systems,
+        systems: enrichedSystems,
         ...(partialErrors.length ? {partialErrors} : {}),
       }),
       contentType: 'application/json',
@@ -277,6 +516,14 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         PREFECTURE_NAMES.includes(system.prefecture)
           ? system.prefecture
           : null;
+      // 📁 観測所マスタ（fetch が補完。無い観測所は null のまま）。
+      const masterByStation = new Map<string, KawabouStationMaster>();
+      const rawMaster = obj(system.master);
+      for (const code of Object.keys(rawMaster).slice(0, 20000)) {
+        const valid = validStationCd(code);
+        const master = valid ? parseStationMaster(rawMaster[code]) : null;
+        if (valid && master) masterByStation.set(valid, master);
+      }
       for (const rawRvr of arr(obj(system.tm).rvrInfo).slice(0, 500)) {
         const rvr = obj(rawRvr);
         /*
@@ -330,9 +577,8 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
               : missing
                 ? `${prefecture ? `${prefecture}の` : ''}河川観測所は欠測中です。`
                 : `${prefecture ? `${prefecture}の` : ''}河川観測所の水位は平常です。`,
-            // 📁 観測局／河川／水系名は tm ファイルにないため null を
-            // 維持する。都道府県が可読な地域であり、コードは
-            // 運用者向けに metadata に残す。
+            // 📁 名称・基準水位はマスタ補完分を metadata のみに載せ、
+            // title/body/region は変えない（スナップショット安定性）。
             region: prefecture,
             severity,
             occurredAt: exceeding ? kawabouObsTimeIso(obsTime) : null,
@@ -343,9 +589,18 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
               riverCd: rvr.rvrCd ?? null,
               stationCd: code,
               levelM: missing ? null : num(e.stg),
-              stationName: null,
-              riverName: null,
-              systemName: null,
+              stationName: masterByStation.get(code)?.stationName ?? null,
+              riverName: masterByStation.get(code)?.riverName ?? null,
+              systemName: masterByStation.get(code)?.systemName ?? null,
+              floodDangerLevelM:
+                masterByStation.get(code)?.floodDangerLevelM ?? null,
+              evacuationJudgmentLevelM:
+                masterByStation.get(code)?.evacuationJudgmentLevelM ?? null,
+              floodCautionLevelM:
+                masterByStation.get(code)?.floodCautionLevelM ?? null,
+              standbyLevelM: masterByStation.get(code)?.standbyLevelM ?? null,
+              floodOccurrenceLevelM:
+                masterByStation.get(code)?.floodOccurrenceLevelM ?? null,
               scopeKey,
             },
           });
@@ -392,9 +647,9 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
               levelM: null,
               value: missing ? null : numInRange(num(e.rn10m), 0, 1000),
               rain10m: missing ? null : numInRange(num(e.rn10m), 0, 1000),
-              stationName: null,
-              riverName: null,
-              systemName: null,
+              stationName: masterByStation.get(code)?.stationName ?? null,
+              riverName: masterByStation.get(code)?.riverName ?? null,
+              systemName: masterByStation.get(code)?.systemName ?? null,
               scopeKey,
             },
           });
@@ -408,7 +663,7 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
         // 河川と同じスコープ）。値を信頼するのは品質コード（…Ccd）が
         // 0の場合のみ。実データは欠測／該当なしの量に代用ゼロ付きで
         // 140/160/190 を使うため、それらを本物のゼロと読んでは決して
-        // ならない。ダム／河川／水系名は tm ファイルにない。
+        // ならない。ダム／河川／水系名はマスタ補完分のみ載せる。
         for (const rawEntry of arr(obj(rvr.tmList).tmDam).slice(0, 2000)) {
           const e = obj(rawEntry);
           const code = validStationCd(e.obsFcd);
@@ -460,9 +715,10 @@ export const kawabouAdapter: SourceAdapter = Object.freeze<SourceAdapter>({
               damCode: code,
               observedAt,
               discharging,
-              name: null,
-              riverName: null,
-              systemName: null,
+              name: masterByStation.get(code)?.stationName ?? null,
+              stationName: masterByStation.get(code)?.stationName ?? null,
+              riverName: masterByStation.get(code)?.riverName ?? null,
+              systemName: masterByStation.get(code)?.systemName ?? null,
               storageLevel,
               storageRate,
               inflow,

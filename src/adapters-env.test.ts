@@ -313,6 +313,146 @@ describe('kawabou', () => {
     ]);
   });
 
+  test('parse: station master fills names and threshold levels', () => {
+    const withMaster = JSON.stringify({
+      crnt_obs_time: '2026/12/12 10:30',
+      systems: [
+        {
+          rsys_cd: 830303,
+          prefecture: '東京都',
+          master: {
+            '303031282201010': {
+              stationName: '上福島（県）',
+              riverName: '利根川',
+              systemName: '利根川',
+              floodDangerLevelM: 5.24,
+              evacuationJudgmentLevelM: 3.7,
+              floodCautionLevelM: 3.7,
+              standbyLevelM: 2.5,
+              floodOccurrenceLevelM: null,
+            },
+            // 💡 不正値は検証で落とす。
+            '303031282201020': {
+              stationName: '',
+              riverName: 42,
+              floodDangerLevelM: 'high',
+            },
+          },
+          tm: {
+            rvrInfo: [
+              {
+                rvrCd: '8303030001',
+                tmList: {
+                  tmStg: [
+                    {
+                      obsFcd: '303031282201010',
+                      stg: 5.5,
+                      stgCcd: 0,
+                      stgOvlvl: 70,
+                      obsTime: '2026/12/12 10:30',
+                    },
+                    {
+                      obsFcd: '303031282201020',
+                      stg: 1.0,
+                      stgCcd: 0,
+                      stgOvlvl: 0,
+                      obsTime: '2026/12/12 10:30',
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const events = kawabouAdapter.parse(withMaster);
+    expect(events[0]?.metadata).toMatchObject({
+      stationName: '上福島（県）',
+      riverName: '利根川',
+      systemName: '利根川',
+      floodDangerLevelM: 5.24,
+      evacuationJudgmentLevelM: 3.7,
+      floodCautionLevelM: 3.7,
+      standbyLevelM: 2.5,
+      floodOccurrenceLevelM: null,
+    });
+    expect(events[1]?.metadata).toMatchObject({
+      stationName: null,
+      riverName: null,
+      floodDangerLevelM: null,
+    });
+  });
+
+  test('fetch: station master is fetched and bundled for parse', async () => {
+    const urls: string[] = [];
+    const ctx = ctxWith(url => {
+      urls.push(url);
+      if (url.endsWith('/tmCrntTime.json'))
+        return jsonRes({crntObsTime: '2026/12/12 10:35'});
+      if (url.includes('/obslist/idx/rsys/pref/')) {
+        const pc = Number(url.match(/pref\/(\d+)\.json/)![1]);
+        return jsonRes({rsysInfo: [{rsysCd: pc * 10}]});
+      }
+      if (url.includes('/obslist/tm/rsyslist/')) {
+        return jsonRes({
+          rvrInfo: [
+            {
+              rvrCd: 777001,
+              tmList: {
+                tmStg: [
+                  {
+                    obsFcd: 'stg1',
+                    stg: 5.5,
+                    stgCcd: 0,
+                    stgOvlvl: 70,
+                    obsTime: '2026/12/12 10:30',
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      if (url.includes('/obslist/idx/rsys/rsys/')) {
+        return jsonRes({
+          rsysNm: '利根川',
+          rvrInfo: [{rvrCd: 777001, rvrNm: '利根川'}],
+        });
+      }
+      if (url.includes('/obslist/obs/rvrlist/777001.json')) {
+        return jsonRes({
+          obsList: {
+            obsStg: [
+              {
+                obsFcd: 'stg1',
+                obsNm: '上福島（県）',
+                rsrvStg: 2.5,
+                warnStg: 3.7,
+                spclWarnStg: 3.7,
+                dngStg: 5.24,
+                fldStg: null,
+              },
+            ],
+          },
+        });
+      }
+      return notFound();
+    });
+    const {body} = await kawabouAdapter.fetch(ctx);
+    expect(urls.some(u => u.includes('/obslist/obs/rvrlist/777001.json'))).toBe(
+      true,
+    );
+    const parsed = kawabouAdapter.parse(body);
+    expect(parsed[0]?.metadata).toMatchObject({
+      stationName: '上福島（県）',
+      riverName: '利根川',
+      systemName: '利根川',
+      floodDangerLevelM: 5.24,
+      evacuationJudgmentLevelM: 3.7,
+    });
+  });
+
   test('fetch: no river-system index at all -> SourceFormatError', async () => {
     const ctx = ctxWith(url =>
       url.endsWith('/tmCrntTime.json')

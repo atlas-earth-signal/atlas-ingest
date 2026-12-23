@@ -9,6 +9,12 @@ import {
   numInRange,
   obj,
 } from './shared.ts';
+import {
+  parseTyphoonXml,
+  typhoonMetadata,
+  validateTyphoonInfo,
+} from './typhoon.ts';
+import type {TyphoonInfo} from './typhoon.ts';
 
 /**
  * 🌦️ JMA 電文詳細 XML（各 Atom エントリがリンクする文書）。
@@ -93,6 +99,11 @@ export interface JmaDetail {
    * 🌋 降灰予報の構造化詳細（時間帯別の降灰範囲等）。無ければ null。
    */
   ashfall: VolcanoAshfallInfo | null;
+  /**
+   * 🌀 台風の諸元（呼名・号数・中心気圧・最大風速・最大瞬間風速）。
+   * 台風電文以外・読めない場合は null。
+   */
+  typhoon: TyphoonInfo | null;
 }
 
 /**
@@ -443,6 +454,9 @@ export function parseJmaDetail(xml: string): JmaDetail {
     volcanoAreaNames[0] ??
     null;
   const coord = parseJmaCoordinate(tagTexts(xml, 'Coordinate')[0] ?? null);
+  // 🌀 台風諸元は構造化要素（VPTW実況）を正とし、平文（VPTI）の
+  // 定型句抽出で欠けた項目だけを補う。
+  const typhoon = parseTyphoonXml(xml);
   const ashfall = parseAshfall(xml);
   // 🌦️ codeType の無い電文でも火山名が地域へ混入しないよう、解決した
   // 火山名と同名の地域は落とす。保持上限は火山電文（降灰予報・
@@ -466,9 +480,10 @@ export function parseJmaDetail(xml: string): JmaDetail {
     volcanoLevel,
     volcanoLevelLabel: levelMatch?.[2] ?? null,
     volcanoName,
-    latitude: coord?.latitude ?? null,
-    longitude: coord?.longitude ?? null,
+    latitude: coord?.latitude ?? typhoon?.latitude ?? null,
+    longitude: coord?.longitude ?? typhoon?.longitude ?? null,
     ashfall,
+    typhoon,
   };
 }
 
@@ -554,6 +569,8 @@ export function applyJmaDetail(
       : {}),
     // 🌋 降灰予報の構造化詳細。互換DTOがそのまま ashfall へ運ぶ。
     ...(detail.ashfall ? {ashfall: detail.ashfall} : {}),
+    // 🌀 台風諸元は台風イベントにだけ載せる（他種別への混入防止）。
+    ...(event.kind === 'typhoon' ? typhoonMetadata(detail.typhoon) : {}),
   };
   return {
     ...event,
@@ -645,7 +662,12 @@ export function validateJmaDetail(value: unknown): JmaDetail | null {
           .slice(0, maxItems)
           .map(item => capText(item, 100))
       : [];
-  if (!('phenomena' in d) && !('headlineText' in d) && !('bodyText' in d)) {
+  if (
+    !('phenomena' in d) &&
+    !('headlineText' in d) &&
+    !('bodyText' in d) &&
+    !('typhoon' in d)
+  ) {
     return null;
   }
   const ashfall = validateAshfall(d.ashfall);
@@ -686,5 +708,6 @@ export function validateJmaDetail(value: unknown): JmaDetail | null {
       typeof d.longitude === 'number' ? d.longitude : null,
     ),
     ashfall,
+    typhoon: validateTyphoonInfo(d.typhoon),
   };
 }
