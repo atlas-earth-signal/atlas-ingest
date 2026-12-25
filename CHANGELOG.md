@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Pin dependencies with `package-lock.json`, switch CI/publish to
+  `npm ci`, add Dependabot (weekly, minor/patch grouped) and a CI
+  dependency audit guarded by a lockfile-size check, plus dependency
+  update/rollback docs. Override `tmp` to `^0.2.7` so the audit
+  passes at the high severity level.
 - Expose structured road-closure metadata (`roadName` / `roadSection`
   / `roadSectionStart` / `roadSectionEnd` / `roadCause` /
   `roadDirection` / `roadRestrictionType` / `roadCategory` /
