@@ -33,7 +33,7 @@
     "@atlas-earth-signal/earth-signal-core": "^0.1.0"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.12",
     "expect": "^30.5.2",
     "gts": "^7.0.0",
     "typescript": "^5.9.3"
