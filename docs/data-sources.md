@@ -1,116 +1,66 @@
-# Data sources: redistribution terms and load etiquette
+# データの出所: 再配布規約と負荷の礼儀
 
-The MIT licence covers this code only. External data stays under each
-provider's terms, and running a public ATLAS instance redistributes
-whatever it serves (unauthenticated console, public APIs, SSE, flash
-images, notifications). This document records the per-source review
-behind the default-on / opt-in split. It is a good-faith summary of
-the providers' published terms as checked on **2026-12-12**, not
-legal advice; re-check before relying on it, and when in doubt ask
-the provider.
+[English](data-sources.en.md) | [日本語](data-sources.md)
 
-Classification: **redistributable** / **attribution-required** /
-**restricted** (no redistribution licence, prior permission, or
-reuse limits) / **unconfirmed** (could not verify; never treated as
-allowed). Restricted and unconfirmed sources are **opt-in**: they are
-not fetched until named explicitly in `ATLAS_SOURCES`, and even
-then they stay off the public surface (internal) until also named
-in `ATLAS_PUBLIC_SOURCES` — see
-[source-coverage.md](source-coverage.md). Enabling or publishing a
-source does not grant any rights in its data.
+MITライセンスは本コードだけを対象とします。外部データは各提供者の規約の下に留まり、公開ATLASインスタンスの運用は、配信するものすべて（未認証コンソール、公開API、SSE、速報画像、通知）を再配布します。本書は、既定で有効・オプトインの分割の背後にある出所ごとの確認を記録します。これは**2026-12-12**に確認した提供者の公表規約の誠実な要約であり、法的助言ではありません。依拠する前に再確認し、疑わしい場合は提供者へ尋ねてください。
 
-## Source table
+分類: **再配布可能** / **出典表示必須** / **制限あり**（再配布ライセンスなし、事前許可、または再利用制限）/ **未確認**（検証できなかった。決して許可として扱わない）。制限ありと未確認の出所は**オプトイン**です。`ATLAS_SOURCES` で明示的に名指しされるまで取得されず、その場合でも `ATLAS_PUBLIC_SOURCES` でも名指しされるまで公開画面の外（内部）に留まります。[source-coverage.md](source-coverage.md) を参照してください。出所を有効化・公開しても、そのデータへの権利は付与されません。
 
-| Source | Default | Classification | Basis (checked 2026-12-12) |
-|---|---|---|---|
-| p2p | on | attribution-required | P2P地震情報 permits commercial/non-commercial secondary use incl. EEW (warning) via its JSON API; keep JMA attribution. https://www.p2pquake.net/secondary_use/ |
-| wolfx-ws / wolfx-http | on | restricted for EEW data redistribution | Wolfx terms allow display/notification use, but redistributing `jma_eew` as a data source for third parties needs the operator's prior explicit permission. Public instances that re-serve EEW as data must obtain it; display/notification-only use does not. https://wolfx.jp/en/legal/terms |
-| jma | on | attribution-required | JMA website content is PDL 1.0 unless otherwise marked: credit + note edits. https://www.jma.go.jp/jma/kishou/info/coment.html |
-| jma-xml | on | attribution-required (feed + detail XML) | Public Atom feeds and the detail XML documents they link to, as website content (PDL 1.0). Detail fetches are capped per poll, concurrency-limited, and cached by immutable telegram URL (see Load etiquette). Telegram distribution via the Meteorological Service Support Center / resellers follows that contract instead; EEW telegrams are not covered by PDL 1.0 alone. |
-| kawabou | on | attribution-required; collection etiquette | MLIT 川の防災情報 content may be copied/redistributed commercially with credit (government standard terms 2.0 / CC BY 4.0-compatible). Periodic automated collection is discouraged in favour of the official data distribution; keep the shipped interval/sharding and consider the official feed for serious use. Dam snapshots ride in the same river-system files — no extra requests. https://www.river.go.jp/kawabou/kwb_apend/html/caution.html |
-| wbgt | on | attribution-required | Environment Ministry site is PDL 1.0, but the WBGT electronic information service is excluded from PDL 1.0; its terms require stating that the information comes from the ministry site, including when transcribed. ATLAS carries that attribution. https://www.wbgt.env.go.jp/tos.php |
-| evac-portal | **opt-in** | restricted / unconfirmed | Prefecture websites generally forbid unlicensed copying/reuse (Saitama: approval system; Kanagawa: prior inquiry for secondary use). Open-data catalogues are CC BY 4.0 / PDL 1.0, but whether the real-time evacuation portal data is published as open data could not be confirmed, and no portal-specific terms were found. Do not assume the open-data licence covers portal scraping. |
-| evac-yahoo | **opt-in** | restricted | Yahoo!天気・災害 grants no redistribution licence. |
-| dmdss | on, credential-gated (waits without key) | restricted (contract) | dmdata.jp is a paid service; secondary use of JMA telegrams is allowed **except EEW**. Your API key is yours — never commit or share it. https://dmdata.jp/ |
-| usgs | on | redistributable | USGS-authored data is U.S. public domain; credit requested (`Credit: U.S. Geological Survey`, carried in the catalogue). https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits |
-| emsc | on | attribution-required | EMSC SeismicPortal datasets are CC BY 4.0 with credit (carried in the catalogue). Mirroring the database as a whole needs prior written permission. https://www.seismicportal.eu/terms.html |
-| bmkg | **opt-in** | restricted | BMKG's general terms limit use to personal/non-commercial and require official written permission for republishing, third-party app integration, and commercial use; the open-data page's attribution-only reading conflicts and could not be reconciled. https://ppid.bmkg.go.id/ketentuan-penggunaan |
-| cwa | on, credential-gated (waits without key) | attribution-required | Taiwan CWA open data is under the Open Government Data License (OGDL): redistribution and relicensing allowed with the required attribution statement (carried in the catalogue); omitting it voids the licence. https://opendata.cwa.gov.tw/about/rules |
-| power-outage | **opt-in** | restricted | All 10 transmission/distribution operators' terms prohibit use beyond private use without prior consent (some app terms ban all secondary use; Kyushu also bans mechanical scraping). No open-data licence was found for any operator. |
-| telecom-outage | **opt-in** | restricted | None of NTT Docomo, SoftBank, or Rakuten Mobile grants a redistribution licence for outage notices; site terms reserve copyright and restrict copying/public transmission and data collection. Events carry status facts + links only. |
-| tide | on | attribution-required | JMA website content, PDL 1.0 (numeric data is not copyrightable; keep credit anyway). |
-| jma-nowcast | on | attribution-required | JMA website content, PDL 1.0. The same data via distribution services follows that contract. |
-| jma-risk | on | attribution-required | JMA website content, PDL 1.0. Same caveat as jma-nowcast. |
-| soramame | **opt-in** | restricted | Environment Ministry そらまめくん data rights: no redistribution licence confirmed. |
-| ptwc | on | redistributable | NWS/PTWC products are public domain unless marked otherwise; do not claim endorsement or present modified material as official. https://www.tsunami.gov/ |
-| xroad | **opt-in** (observation only) | restricted / unconfirmed for redistribution | JARTIC xROAD traffic API requires source attribution and non-endorsement wording; whether third-party redistribution is allowed is unclear between the API terms and the JARTIC site terms. ATLAS generates **no events** from xroad (fetch/format validation only), so nothing is redistributed; keep it that way until clarified. It is the ninth default-off route: the eight redistribution-restricted routes above/below plus xroad, which stays off because it produces no events and its terms are unconfirmed. Like the other opt-in routes it is internal-only by default. |
-| fdma | on | attribution-required | FDMA website content is PDL 1.0 unless otherwise marked. Report PDFs are fetched politely (recent reports only, per-poll cap, in-process cache). https://www.fdma.go.jp/about/others/post3.html |
-| mlit-road | **opt-in** | restricted / unconfirmed | NEXCO East ドラぷら terms forbid copying to other sites and commercial use (its RSS is notices, not a data licence). The MLIT road-information system's own redistribution terms could not be confirmed (the ministry's PDL 1.0 site policy was not shown to cover this system/third-party data). https://www.driveplaza.com/site_info/usage.html |
-| gdacs | on | attribution-required | GDACS API documentation states the data are free and asks users to acknowledge the source as "Global Disaster Alert and Coordination System, GDACS" (carried in the catalogue); the RSS channel likewise marks the feed public domain. The terms of use add that alerts are automatic, unreviewed estimates, are provided "as is", and must not substitute official alerts — ATLAS carries that disclaimer in the event body and coverage note. https://www.gdacs.org/documents/2025/GDACS_Terms_of_use_Mar_25.pdf |
-| nowphas | **opt-in** | attribution-required; collection etiquette | MLIT Ports and Harbours Bureau NOWPHAS terms allow copying, public transmission, translation/adaptation, and commercial use with source credit (government standard terms 2.0 / CC BY 4.0-compatible; note edits). The same page asks users to refrain from periodic automated collection because the site assumes browser viewing, and warns of access control for heavy access — so despite the licence, enabling it is an operator decision: opt-in, internal by default, 20-minute interval, two files per poll. https://nowphas.mlit.go.jp/sp/info/ |
-| hko | on | attribution-required | Hong Kong Observatory open data via DATA.GOV.HK: reproduction/distribution (commercial or not) is allowed provided the source is identified and the intellectual property rights of the Government and related organisations are acknowledged (carried in the catalogue). https://data.weather.gov.hk/weatherAPI/doc/HKO_Open_Data_API_Documentation.pdf |
-| dummy | internal only | — | Test fixture; hidden from public DTOs. |
+## 出所表
 
-Notes:
+| 出所 | 既定 | 分類 | 根拠（2026-12-12確認） |
+| --- | --- | --- | --- |
+| p2p | 有効 | 出典表示必須 | P2P地震情報は、JSON API経由の緊急地震速報（警報）を含む商業・非商業の二次利用を許可しています。気象庁の出典表示を保持してください。https://www.p2pquake.net/secondary_use/ |
+| wolfx-ws / wolfx-http | 有効 | 緊急地震速報データの再配布は制限あり | Wolfxの規約は表示・通知利用を許可しますが、`jma_eew` を第三者向けのデータ出所として再配布するには、運用者の事前の明示的許可が必要です。緊急地震速報をデータとして再配信する公開インスタンスはそれを取得しなければならず、表示・通知のみの利用は不要です。https://wolfx.jp/en/legal/terms |
+| jma | 有効 | 出典表示必須 | 気象庁ウェブサイトのコンテンツは、別途表示がない限りPDL 1.0です。クレジット＋編集の注記。https://www.jma.go.jp/jma/kishou/info/coment.html |
+| jma-xml | 有効 | 出典表示必須（フィード＋詳細XML） | 公開Atomフィードと、それらがリンクする詳細XML文書は、ウェブサイトコンテンツ（PDL 1.0）です。詳細取得はポーリングごとに上限を設け、同時実行を制限し、不変の電文URLでキャッシュします（負荷の礼儀を参照）。気象業務支援センター・再販業者経由の電文配信は、その契約に従います。緊急地震速報電文はPDL 1.0だけではカバーされません。 |
+| kawabou | 有効 | 出典表示必須。収集の礼儀 | 国土交通省 川の防災情報のコンテンツは、クレジット付きで商業的に複製・再配布できます（政府標準利用規約2.0 / CC BY 4.0互換）。定期的な自動収集は公式データ配信を優先して推奨されません。出荷時の間隔・シャーディングを保ち、本格的な利用では公式フィードを検討してください。ダムのスナップショットは同じ河川システムファイルに含まれ、追加リクエストはありません。https://www.river.go.jp/kawabou/kwb_apend/html/caution.html |
+| wbgt | 有効 | 出典表示必須 | 環境省サイトはPDL 1.0ですが、WBGT電子情報提供サービスはPDL 1.0から除外されています。その規約は、転記する場合を含め、情報が環境省サイトから来たことを明記するよう求めます。ATLASはその出典表示を運びます。https://www.wbgt.env.go.jp/tos.php |
+| evac-portal | **オプトイン** | 制限あり / 未確認 | 都道府県ウェブサイトは一般に、無許諾の複製・再利用を禁止しています（埼玉: 承認制度、神奈川: 二次利用の事前照会）。オープンデータカタログはCC BY 4.0 / PDL 1.0ですが、リアルタイム避難ポータルデータがオープンデータとして公開されているかは確認できず、ポータル固有の規約も見つかりませんでした。オープンデータライセンスがポータルスクレイピングをカバーすると前提にしないでください。 |
+| evac-yahoo | **オプトイン** | 制限あり | Yahoo!天気・災害は再配布ライセンスを付与しません。 |
+| dmdss | 有効、資格情報ゲート（キーなしでは待機） | 制限あり（契約） | dmdata.jpは有料サービスです。気象庁電文の二次利用は、**緊急地震速報を除き**許可されています。あなたのAPIキーはあなたのものです。決してコミット・共有しないでください。https://dmdata.jp/ |
+| usgs | 有効 | 再配布可能 | USGSが作成したデータは米国のパブリックドメインです。クレジットが求められます（`Credit: U.S. Geological Survey`、カタログに保持）。https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits |
+| emsc | 有効 | 出典表示必須 | EMSC SeismicPortalデータセットは、クレジット付きのCC BY 4.0です（カタログに保持）。データベース全体のミラーリングには事前の書面許可が必要です。https://www.seismicportal.eu/terms.html |
+| bmkg | **オプトイン** | 制限あり | BMKGの一般規約は、利用を個人・非商業に制限し、再公開、第三者アプリ連携、商業利用には公式の書面許可を求めます。オープンデータページの出典表示のみという読み方は矛盾し、調整できませんでした。https://ppid.bmkg.go.id/ketentuan-penggunaan |
+| cwa | 有効、資格情報ゲート（キーなしでは待機） | 出典表示必須 | 台湾CWAのオープンデータは、Open Government Data License（OGDL）の下にあります。必要な出典表示文（カタログに保持）とともに再配布・再ライセンスが許可され、それを省略するとライセンスは無効になります。https://opendata.cwa.gov.tw/about/rules |
+| power-outage | **オプトイン** | 制限あり | 送配電事業者全10社の規約は、事前同意なしの私的利用を超える利用を禁止しています（一部アプリ規約はすべての二次利用を禁止し、九州は機械的スクレイピングも禁止）。いずれの事業者についてもオープンデータライセンスは見つかりませんでした。 |
+| telecom-outage | **オプトイン** | 制限あり | NTTドコモ、SoftBank、楽天モバイルのいずれも、障害通知の再配布ライセンスを付与しません。サイト規約は著作権を留保し、複製・公衆送信とデータ収集を制限しています。イベントは状態の事実＋リンクだけを運びます。 |
+| tide | 有効 | 出典表示必須 | 気象庁ウェブサイトのコンテンツ、PDL 1.0（数値データは著作権の対象ではありませんが、クレジットは保持してください）。 |
+| jma-nowcast | 有効 | 出典表示必須 | 気象庁ウェブサイトのコンテンツ、PDL 1.0。配信サービス経由の同じデータは、その契約に従います。 |
+| jma-risk | 有効 | 出典表示必須 | 気象庁ウェブサイトのコンテンツ、PDL 1.0。jma-nowcastと同じ注意書き。 |
+| soramame | **オプトイン** | 制限あり | 環境省 そらまめくんのデータ権利: 再配布ライセンスは確認されていません。 |
+| ptwc | 有効 | 再配布可能 | NWS/PTWCの製品は、別途表示がない限りパブリックドメインです。推奨を主張したり、改変した素材を公式として提示したりしないでください。https://www.tsunami.gov/ |
+| xroad | **オプトイン**（観測のみ） | 再配布は制限あり / 未確認 | JARTIC xROAD交通APIは、出所の出典表示と非推奨の文言を求めます。第三者への再配布が許可されるかは、API規約とJARTICサイト規約の間で不明確です。ATLASはxroadから**イベントを生成しません**（取得・形式検証のみ）ため、何も再配布されません。明確化されるまでそのままにしてください。これは9番目の既定無効ルートです。上記・下記の再配布制限ルート8件に加え、イベントを生成せず規約が未確認のため無効のままであるxroadです。他のオプトインルートと同様、既定では内部のみです。 |
+| fdma | 有効 | 出典表示必須 | 消防庁ウェブサイトのコンテンツは、別途表示がない限りPDL 1.0です。報告PDFは礼儀正しく取得します（最近の報告のみ、ポーリングごとの上限、プロセス内キャッシュ）。https://www.fdma.go.jp/about/others/post3.html |
+| mlit-road | **オプトイン** | 制限あり / 未確認 | NEXCO東日本 ドラぷらの規約は、他サイトへの複製と商業利用を禁止しています（そのRSSは通知であり、データライセンスではありません）。国土交通省の道路情報システム自体の再配布規約は確認できませんでした（省のPDL 1.0サイトポリシーがこのシステム・第三者データをカバーすることは示されませんでした）。https://www.driveplaza.com/site_info/usage.html |
+| gdacs | 有効 | 出典表示必須 | GDACS API文書は、データは無料であると述べ、出所を「Global Disaster Alert and Coordination System, GDACS」と認めるよう求めています（カタログに保持）。RSSチャンネルも同様にフィードをパブリックドメインと記しています。利用規約は、アラートは自動的で未審査の推定であり、「現状のまま」提供され、公式アラートの代替になってはいけないと付け加えています。ATLASはその免責事項をイベント本文とカバー範囲注記に運びます。https://www.gdacs.org/documents/2025/GDACS_Terms_of_use_Mar_25.pdf |
+| nowphas | **オプトイン** | 出典表示必須。収集の礼儀 | 国土交通省港湾局NOWPHASの規約は、出所クレジット付きで複製、公衆送信、翻訳・改変、商業利用を許可しています（政府標準利用規約2.0 / CC BY 4.0互換。編集を注記）。同じページは、サイトがブラウザ閲覧を前提とするため定期的な自動収集を控えるよう求め、重いアクセスへのアクセス制御を警告しています。したがってライセンスにもかかわらず、有効化は運用者の判断です。オプトイン、既定で内部、20分間隔、ポーリングごとに2ファイル。https://nowphas.mlit.go.jp/sp/info/ |
+| hko | 有効 | 出典表示必須 | DATA.GOV.HK経由の香港天文台オープンデータ: 出所が特定され、政府と関係組織の知的財産権が認められる限り、複製・配布（商業・非商業を問わず）が許可されます（カタログに保持）。https://data.weather.gov.hk/weatherAPI/doc/HKO_Open_Data_API_Documentation.pdf |
+| dummy | 内部のみ | — | テストフィクスチャ。公開DTOからは隠れます。 |
 
-- **EEW is special.** The public surface therefore defaults to
-  `ATLAS_PUBLIC_EEW=summary` (display fields only, no magnitude /
-  coordinates / body); `full` re-serves EEW as data and needs the
-  relevant relay permissions, `off` hides it. See
-  [source-coverage.md](source-coverage.md). JMA early-warning telegrams reach ATLAS via
-  relays (P2P, Wolfx, dmdata), each with different redistribution
-  conditions (table above). Also, Japan's Meteorological Service Act
-  (arts. 17/23) restricts who may issue forecasts/warnings: ATLAS
-  must always present EEW as JMA-issued estimates, never as its own
-  warning. The flash-image EEW note and attribution exist for this.
-- **Attribution is implemented, not optional.** Catalogue attribution
-  flows into the console, notifications, digests, bot embeds, and
-  flash images. Do not strip it; for CC BY / PDL / OGDL sources it is
-  a licence condition.
-- **Unconfirmed means opt-in or no redistribution**, never "probably
-  fine". If a provider clarifies terms, update this table and the
-  `OPT_IN_SOURCE_IDS` list together.
+注記:
 
-## Runtime master datasets (compat API)
+- **緊急地震速報は特別です。** したがって公開画面は既定で `ATLAS_PUBLIC_EEW=summary`（表示フィールドのみ、マグニチュード・座標・本文なし）とし、`full` は緊急地震速報をデータとして再配信して関係する中継許可を必要とし、`off` は隠します。[source-coverage.md](source-coverage.md) を参照してください。気象庁の緊急地震速報電文は中継（P2P、Wolfx、dmdata）経由でATLASへ届き、それぞれ再配布条件が異なります（上表）。また、日本の気象業務法（第17条・第23条）は、予報・警報を発表できる者を制限しています。ATLASは緊急地震速報を常に気象庁発表の推定として提示しなければならず、自らの警報として提示してはいけません。速報画像の緊急地震速報注記と出典表示はこのために存在します。
+- **出典表示は実装済みであり、任意ではありません。** カタログの出典表示は、コンソール、通知、ダイジェスト、Bot埋め込み、速報画像へ流れます。剥がさないでください。CC BY / PDL / OGDL出所についてはライセンス条件です。
+- **未確認は、オプトインまたは再配布なしを意味します。** 決して「おそらく大丈夫」ではありません。提供者が規約を明確化したら、本表と `OPT_IN_SOURCE_IDS` 一覧を一緒に更新してください。
 
-The a2s-compatible surface (server package docs) fetches two master
-datasets at runtime instead of shipping data in the repository.
-Terms as checked on **2026-12-12**:
+## 実行時マスターデータセット（compat API）
 
-| Dataset | Source | Classification | Basis |
-|---|---|---|---|
-| amedas | JMA AMeDAS station table (`amedastable.json`) | attribution-required | JMA website content under PDL 1.0 unless otherwise marked; numeric data / simple tables are not copyrightable, credit kept anyway. Fetched at most daily, last good copy kept on failure. https://www.jma.go.jp/jma/kishou/info/coment.html |
-| forecast-compare (JMA column) | JMA prefectural forecasts (`bosai/forecast`) | attribution-required | Same PDL 1.0 basis as the `jma` source. 47 office files per refresh, concurrency-capped, 30-minute cycle. |
-| forecast-compare (model columns) | Open-Meteo forecast API (ECMWF IFS / GFS / JMA MSM-GSM via Open-Meteo) | attribution-required; non-commercial free tier | Open-Meteo data is CC BY 4.0 with attribution to Open-Meteo and the model providers; the free API tier is for non-commercial use with fair-use limits (about 10,000 calls/day). ATLAS chunks locations (12 per request, sequential with pauses, one model per request) and caches 30 minutes, so a refresh is 12 requests. Commercial deployments must use a paid Open-Meteo plan or self-host. https://open-meteo.com/en/terms |
+a2s互換画面（serverパッケージ文書）は、リポジトリにデータを出荷するのではなく、実行時に2つのマスターデータセットを取得します。**2026-12-12**に確認した規約:
 
-Static master datasets are operator-supplied files; their licences
-are the operator's responsibility and nothing is bundled.
+| データセット | 出所 | 分類 | 根拠 |
+| --- | --- | --- | --- |
+| amedas | 気象庁アメダス観測所表（`amedastable.json`） | 出典表示必須 | 別途表示がない限りPDL 1.0の下にある気象庁ウェブサイトのコンテンツ。数値データ・単純な表は著作権の対象ではありませんが、クレジットは保持します。取得は最大で毎日、失敗時は最後の正常なコピーを保持します。https://www.jma.go.jp/jma/kishou/info/coment.html |
+| forecast-compare（気象庁列） | 気象庁の府県予報（`bosai/forecast`） | 出典表示必須 | `jma` 出所と同じPDL 1.0の根拠。更新ごとに47官署ファイル、同時実行上限、30分サイクル。 |
+| forecast-compare（モデル列） | Open-Meteo予報API（Open-Meteo経由のECMWF IFS / GFS / 気象庁MSM-GSM） | 出典表示必須。非商業無料枠 | Open-Meteoデータは、Open-Meteoとモデル提供者への出典表示付きCC BY 4.0です。無料API枠は、公正利用制限（約10,000回/日）のある非商業利用向けです。ATLASは地点を分割し（リクエストごとに12件、休止を挟んで逐次、リクエストごとに1モデル）、30分キャッシュするため、更新は12リクエストです。商業デプロイは有料Open-Meteoプランを使うか、自前配信しなければなりません。https://open-meteo.com/en/terms |
 
-## Load etiquette (polling)
+静的マスターデータセットは運用者が供給するファイルです。そのライセンスは運用者の責任であり、何も同梱しません。
 
-Defaults are deliberately conservative; many public instances must not
-hammer a provider into blocking everyone.
+## 負荷の礼儀（ポーリング）
 
-- Per-source poll intervals as shipped: 30s (p2p, wolfx-http),
-  60s (usgs, emsc, bmkg, cwa), 120s (jma-xml, four feeds per poll
-  plus at most 80 new detail XML documents, concurrency 4, cached
-  by telegram URL so steady state fetches only changed telegrams),
-  300s (evac-portal,
-  evac-yahoo, tide tiles jma-nowcast/jma-risk, ptwc), 600s (jma,
-  kawabou sharded 1/5 per poll, wbgt, power-outage, tide, xroad,
-  mlit-road, telecom-outage (three carriers), gdacs, hko), 1200s
-  (nowphas, two files), 3600s (soramame, fdma index plus at most
-  24 recent (90-day) report PDFs, cached per version). WS sources
-  (wolfx-ws, dmdss) hold one connection with backoff.
-- The scheduler adds jitter, exponential backoff on failure, and a
-  circuit breaker (5 consecutive failures → 15 min open). Requests
-  carry an identifying `User-Agent`.
-- Do not shorten intervals, remove jitter/backoff, or run many
-  instances against the same provider from one network. Respect
-  provider rate limits (e.g. P2P's) and HTTP 429/`Retry-After`
-  behaviour; a 403/429 from a provider is a stop signal for that
-  source, not something to route around.
-- Map tiles are fetched by the browser directly from the provider
-  for the visible area only — never bulk-download, prefetch, or
-  proxy them (see the server package's self-hosted-tiles doc for
-  offline use with licensed data).
+既定値は意図的に保守的です。多くの公開インスタンスが、提供者を全員ブロックへ追い込むほど叩いてはいけません。
+
+- 出荷時の出所ごとのポーリング間隔: 30秒（p2p、wolfx-http）、60秒（usgs、emsc、bmkg、cwa）、120秒（jma-xml、ポーリングごとに4フィードに加え最大80件の新規詳細XML文書、同時実行4、電文URLでキャッシュするため定常状態では変更された電文だけを取得）、300秒（evac-portal、evac-yahoo、潮汐タイルjma-nowcast/jma-risk、ptwc）、600秒（jma、ポーリングごとに1/5シャーディングのkawabou、wbgt、power-outage、tide、xroad、mlit-road、telecom-outage（3キャリア）、gdacs、hko）、1200秒（nowphas、2ファイル）、3600秒（soramame、fdma索引に加え最大24件の最近（90日）の報告PDF、バージョンごとにキャッシュ）。WS出所（wolfx-ws、dmdss）はバックオフ付きで1接続を保持します。
+- スケジューラーはジッター、失敗時の指数バックオフ、サーキットブレーカー（5回連続失敗 → 15分開放）を追加します。リクエストは識別可能な `User-Agent` を運びます。
+- 間隔を短縮したり、ジッター・バックオフを削除したり、1つのネットワークから同じ提供者に対して多くのインスタンスを実行したりしないでください。提供者のレート制限（例: P2Pのもの）とHTTP 429/`Retry-After` の挙動を尊重してください。提供者からの403/429は、その出所に対する停止信号であり、迂回すべきものではありません。
+- 地図タイルは、表示領域についてだけ、ブラウザが提供者から直接取得します。決して一括ダウンロード、プリフェッチ、プロキシをしないでください（ライセンスのあるデータによるオフライン利用については、serverパッケージのself-hosted-tiles文書を参照）。

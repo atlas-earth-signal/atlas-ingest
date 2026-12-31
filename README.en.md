@@ -26,8 +26,8 @@ Per-source enablement and credentials are set via environment variables
 (`ATLAS_SOURCES`, `ATLAS_PUBLIC_SOURCES`, `ATLAS_INTERNAL_SOURCES`,
 `ATLAS_CWA_API_KEY`, `ATLAS_DMDSS_API_KEY`,
 `ATLAS_DMDSS_CLASSIFICATIONS`). See
-[docs/data-sources.md](docs/data-sources.md) and
-[docs/source-coverage.md](docs/source-coverage.md) for details.
+[docs/data-sources.md](docs/data-sources.en.md) and
+[docs/source-coverage.md](docs/source-coverage.en.md) for details.
 
 ## Development
 
@@ -38,7 +38,7 @@ npm run verify
 
 Node.js 22 or later is required.
 
-Dependency updates and rollback: see [docs/dependencies.md](docs/dependencies.md).
+Dependency updates and rollback: see [docs/dependencies.md](docs/dependencies.en.md).
 
 ## License
 
